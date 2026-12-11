@@ -8,6 +8,7 @@ use App\Models\CustomDomain;
 use App\Models\Gathering;
 use App\Models\Template;
 use App\Support\InvitationQr;
+use App\Support\GoogleMapsLink;
 use App\Support\VietQrBanks;
 use Closure;
 use Filament\Forms\Components\DatePicker;
@@ -139,8 +140,23 @@ class GatheringResource extends Resource
 
                             TextInput::make('map_url')
                                 ->label('Link Google Maps')
+                                ->helperText('Dùng cho nút “Chỉ đường”. Dán được cả link rút gọn maps.app.goo.gl.')
                                 ->url()
                                 ->maxLength(500)
+                                ->columnSpanFull(),
+
+                            Textarea::make('content.map_embed')
+                                ->label('Mã nhúng Google Maps (tuỳ chọn)')
+                                ->helperText('Trên Google Maps: Chia sẻ → Nhúng bản đồ → Sao chép HTML rồi dán vào đây; bản đồ trên thiệp sẽ hiện cả thẻ tên địa điểm. Để trống thì tự lấy theo link ở trên.')
+                                ->rows(3)
+                                ->maxLength(4000)
+                                // Chỉ lưu link nhúng bản đồ của Google lấy ra từ đoạn mã, không lưu HTML.
+                                ->dehydrateStateUsing(fn (?string $state): ?string => GoogleMapsLink::embedFromCode($state))
+                                ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (filled($value) && GoogleMapsLink::embedFromCode(is_string($value) ? $value : null) === null) {
+                                        $fail('Không đọc được mã nhúng. Trên Google Maps chọn Chia sẻ → Nhúng bản đồ → Sao chép HTML rồi dán nguyên đoạn đó.');
+                                    }
+                                })
                                 ->columnSpanFull(),
 
                             TextInput::make('contact_name')

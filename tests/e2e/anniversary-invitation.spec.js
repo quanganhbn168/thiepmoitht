@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
 const SLUG = 'toan-nam-15-nam';
-const MAP_EMBED_URL = 'https://maps.google.com/maps?q=21.1926709%2C106.0662127&z=17&output=embed';
+// Mã nhúng Google Maps khách gửi (ToanNamAnniversarySeeder::MAP_EMBED_URL).
+const MAP_EMBED_URL = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3719.9871127786605!2d106.0662127!3d21.192670900000003!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31350d0062ca7ead%3A0xa4d3d5406340363c!2zTmjDoCBow6BuZyBEb2xwaGluIC0gVHJ1bmcgdMOibSBU4buVIGNo4bupYyBz4buxIGtp4buHbiAmIFRp4buHYyBjxrDhu5tpIERvbHBoaW4gUGFsYWNl!5e0!3m2!1svi!2s!4v1797005807117!5m2!1svi!2s';
 const SHOT_DIR = process.env.E2E_SHOT_DIR || '';
 
 async function snap(page, testInfo, name, options = {}) {
@@ -102,8 +103,8 @@ test('màn mở thiệp: khối 15 năm ở giữa, bấm mở thì bay lên đ�
     // Mở trang + cuộn hết: trang không tự gọi ra server ngoài (font, GSAP, ảnh, QR đều tự host).
     expect(externalRequests).toEqual([]);
 
-    // Bản đồ hiện sẵn, không cần bấm: cuộn tới là trình duyệt tải, ghim đúng toạ độ nhà hàng
-    // lấy từ link khách dán (không tìm theo chữ địa chỉ).
+    // Bản đồ hiện sẵn, không cần bấm: cuộn tới là trình duyệt tải đúng mã nhúng khách gửi
+    // (thẻ "Nhà hàng Dolphin" của Google, không phải tìm theo chữ địa chỉ).
     const map = page.locator('.map iframe[data-map]');
     await expect(map).toBeVisible();
     await expect(map).toHaveAttribute('src', MAP_EMBED_URL);

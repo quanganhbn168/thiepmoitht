@@ -20,6 +20,8 @@ class ToanNamAnniversarySeeder extends Seeder
 
     public const VIEW_PATH = 'templates.gathering-toan-nam-15';
 
+    public const MAP_EMBED_URL = 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3719.9871127786605!2d106.0662127!3d21.192670900000003!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31350d0062ca7ead%3A0xa4d3d5406340363c!2zTmjDoCBow6BuZyBEb2xwaGluIC0gVHJ1bmcgdMOibSBU4buVIGNo4bupYyBz4buxIGtp4buHbiAmIFRp4buHYyBjxrDhu5tpIERvbHBoaW4gUGFsYWNl!5e0!3m2!1svi!2s!4v1797005807117!5m2!1svi!2s';
+
     public function run(): void
     {
         $template = Template::query()->updateOrCreate(
@@ -52,6 +54,8 @@ class ToanNamAnniversarySeeder extends Seeder
                 'is_active' => true,
                 'can_share' => true,
                 'content' => [
+                    // Mã nhúng Google Maps (Chia sẻ → Nhúng bản đồ) do khách gửi: hiện cả thẻ tên nhà hàng.
+                    'map_embed' => self::MAP_EMBED_URL,
                     'invitation_headline' => 'Khát vọng - Đổi mới - Vươn xa',
                     'introduction' => '<p>Nhân dịp kỷ niệm 15 năm thành lập, Công ty Cổ phần Cơ khí Xây dựng Toàn Nam trân trọng kính mời Quý vị tới tham dự chương trình, cùng nhìn lại chặng đường đã qua và chia vui cùng Toàn Nam Group.</p>',
                     'host_note' => 'Sự hiện diện của Quý Anh/Chị là niềm vinh hạnh đối với Toàn Nam',

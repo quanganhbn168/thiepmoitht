@@ -20,6 +20,39 @@ final class GoogleMapsLink
 
     private const CACHE_MISS_SECONDS = 60 * 10;
 
+    /**
+     * Mã nhúng lấy từ Google Maps (Chia sẻ → Nhúng bản đồ): nhận cả đoạn <iframe ...> lẫn riêng link.
+     * Chỉ trả về link nhúng bản đồ của Google; mọi thứ khác (link lạ, script...) đều bị bỏ.
+     */
+    public static function embedFromCode(?string $code): ?string
+    {
+        $code = trim((string) $code);
+
+        if ($code === '') {
+            return null;
+        }
+
+        if (stripos($code, '<iframe') !== false) {
+            if (! preg_match('/\ssrc\s*=\s*(["\'])(.*?)\1/is', $code, $match)) {
+                return null;
+            }
+
+            $code = $match[2];
+        }
+
+        $url = trim(html_entity_decode($code, ENT_QUOTES | ENT_HTML5));
+        $parts = parse_url($url);
+
+        $isGoogleEmbed = is_array($parts)
+            && ($parts['scheme'] ?? '') === 'https'
+            && in_array(strtolower($parts['host'] ?? ''), ['www.google.com', 'google.com', 'maps.google.com'], true)
+            && str_starts_with($parts['path'] ?? '', '/maps/embed')
+            && ! isset($parts['user'])
+            && ! preg_match('/[\s"\'<>]/', $url);
+
+        return $isGoogleEmbed ? $url : null;
+    }
+
     public static function embedUrl(?string $mapUrl, string $fallbackQuery = ''): ?string
     {
         $query = self::queryFor(trim((string) $mapUrl)) ?? trim($fallbackQuery);

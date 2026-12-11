@@ -95,9 +95,83 @@ class ToanNamAnniversaryInvitationTest extends TestCase
         $response->assertSee('<div class="qr__code" role="img" aria-label="Mã QR mở thư mời">'.InvitationQr::inlineSvg($mainUrl).'</div>', false);
     }
 
-    public function test_map_short_link_is_expanded_to_the_exact_pin_once(): void
+    /** Thiệp không có mã nhúng: bản đồ phải tự lấy theo link bản đồ. */
+    private function seedInvitationWithoutMapEmbed(): Gathering
     {
         $gathering = $this->seedInvitation();
+        $gathering->update(['content' => [...$gathering->content, 'map_embed' => null]]);
+
+        return $gathering;
+    }
+
+    public function test_pasted_google_embed_code_is_shown_and_directions_keep_the_link(): void
+    {
+        $gathering = $this->seedInvitation();
+        $this->assertSame(ToanNamAnniversarySeeder::MAP_EMBED_URL, $gathering->content['map_embed']);
+
+        $this->get(route('gathering.show', $gathering))
+            ->assertOk()
+            ->assertSee('<iframe src="'.ToanNamAnniversarySeeder::MAP_EMBED_URL.'" title="Bản đồ Nhà hàng Dolphin, 119A Âu Cơ, P. Kinh Bắc, Bắc Ninh" loading="lazy"', false)
+            ->assertSee('href="'.self::MAP_SHORT_LINK.'"', false);
+
+        // Có mã nhúng thì không cần hỏi Google link rút gọn dẫn tới đâu.
+        Http::assertNothingSent();
+    }
+
+    public function test_admin_stores_only_the_google_map_url_from_pasted_embed_code(): void
+    {
+        $gathering = $this->seedInvitationWithoutMapEmbed();
+        $this->actingAs(User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL]));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $pasted = '<iframe src="'.ToanNamAnniversarySeeder::MAP_EMBED_URL.'" width="400" height="300" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+
+        Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+            ->fillForm(['content.map_embed' => $pasted])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(ToanNamAnniversarySeeder::MAP_EMBED_URL, $gathering->refresh()->content['map_embed']);
+
+        foreach ([
+            '<iframe src="https://evil.example.com/maps/embed?pb=x"></iframe>',
+            '<script>alert(1)</script>',
+            'javascript:alert(1)',
+            'https://www.google.com/maps/place/Dolphin',
+            'http://www.google.com/maps/embed?pb=x',
+        ] as $bad) {
+            Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+                ->fillForm(['content.map_embed' => $bad])
+                ->call('save')
+                ->assertHasFormErrors(['content.map_embed']);
+        }
+
+        // Xoá trắng ô mã nhúng thì quay về bản đồ theo link.
+        Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+            ->fillForm(['content.map_embed' => ''])
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertNull($gathering->refresh()->content['map_embed'] ?? null);
+    }
+
+    public function test_unsafe_embed_values_in_the_database_are_never_rendered(): void
+    {
+        $gathering = $this->seedInvitation();
+
+        foreach (['https://evil.example.com/maps/embed?pb=x', 'https://www.google.com/maps/embed?pb=x" onload="alert(1)'] as $bad) {
+            $gathering->update(['content' => [...$gathering->content, 'map_embed' => $bad]]);
+
+            $this->get(route('gathering.show', $gathering))
+                ->assertOk()
+                ->assertDontSee('evil.example.com', false)
+                ->assertDontSee('onload=', false)
+                ->assertSee('<iframe src="https://maps.google.com/maps?q=21.1926709%2C106.0662127&amp;z=17&amp;output=embed"', false);
+        }
+    }
+
+    public function test_map_short_link_is_expanded_to_the_exact_pin_once(): void
+    {
+        $gathering = $this->seedInvitationWithoutMapEmbed();
         $this->assertSame(self::MAP_SHORT_LINK, $gathering->map_url);
 
         $embed = '<iframe src="https://maps.google.com/maps?q=21.1926709%2C106.0662127&amp;z=17&amp;output=embed"';
@@ -114,7 +188,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
     public function test_map_falls_back_to_the_venue_text_when_the_link_cannot_be_resolved(): void
     {
         $this->mapShortLinkStatus = 404;
-        $gathering = $this->seedInvitation();
+        $gathering = $this->seedInvitationWithoutMapEmbed();
 
         $this->get(route('gathering.show', $gathering))
             ->assertOk()
@@ -123,7 +197,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
 
     public function test_full_map_links_are_used_without_calling_google(): void
     {
-        $gathering = $this->seedInvitation();
+        $gathering = $this->seedInvitationWithoutMapEmbed();
 
         $cases = [
             self::MAP_FULL_LINK => '21.1926709%2C106.0662127',

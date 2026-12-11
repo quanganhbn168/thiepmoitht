@@ -30,7 +30,9 @@
     $weekday = $eventAt ? \Illuminate\Support\Str::ucfirst($eventAt->locale('vi')->translatedFormat('l')) : null;
     $venueLine = collect([$gathering->venue_name, $gathering->venue_address])->filter()->implode(', ');
     $mapUrl = $gathering->map_url ?: ($venueLine !== '' ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($venueLine) : null);
-    $mapEmbedUrl = \App\Support\GoogleMapsLink::embedUrl($gathering->map_url, $venueLine);
+    // Ưu tiên mã nhúng dán từ Google Maps (hiện cả thẻ tên địa điểm); không có thì tự lấy theo link bản đồ.
+    $mapEmbedUrl = \App\Support\GoogleMapsLink::embedFromCode(data_get($gathering->content, 'map_embed'))
+        ?? \App\Support\GoogleMapsLink::embedUrl($gathering->map_url, $venueLine);
     $calendarUrl = $eventAt
         ? 'https://calendar.google.com/calendar/render?'.http_build_query([
             'action' => 'TEMPLATE',
@@ -511,7 +513,7 @@
                     @if($mapEmbedUrl)
                         {{-- Bản đồ hiện sẵn; trình duyệt chỉ tải khi khách cuộn gần tới (loading="lazy"). --}}
                         <div class="map">
-                            <iframe src="{{ $mapEmbedUrl }}" title="Bản đồ {{ $venueLine }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen data-map></iframe>
+                            <iframe src="{{ $mapEmbedUrl }}" title="Bản đồ {{ $venueLine }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen data-map></iframe>
                         </div>
                     @endif
                     <div class="actions">
