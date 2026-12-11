@@ -23,3 +23,5 @@ yarn-error.log
 /.zed
 
 public/video/*.mp4
+/test-results
+/playwright-report

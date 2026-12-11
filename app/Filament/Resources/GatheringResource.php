@@ -6,6 +6,7 @@ use App\Filament\Resources\GatheringResource\Pages;
 use App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager;
 use App\Models\Gathering;
 use App\Models\Template;
+use App\Support\InvitationQr;
 use App\Support\VietQrBanks;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -30,6 +31,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GatheringResource extends Resource
 {
@@ -205,6 +207,14 @@ class GatheringResource extends Resource
                                 ->image()
                                 ->imageEditor()
                                 ->maxSize(10240)
+                                ->columnSpanFull(),
+
+                            SpatieMediaLibraryFileUpload::make('invite_qr')
+                                ->label('Mã QR in trên thiệp')
+                                ->collection('invite_qr')
+                                ->image()
+                                ->maxSize(5120)
+                                ->helperText('Không bắt buộc. Để trống thì thiệp tự tạo QR trỏ về link thiệp (xem/tải ở nút "Mã QR thiệp" đầu trang). Upload ảnh khác (VD: QR Zalo BTC) nếu muốn thay.')
                                 ->columnSpanFull(),
 
                             SpatieMediaLibraryFileUpload::make('gallery')
@@ -460,12 +470,43 @@ class GatheringResource extends Resource
                     ->url(fn (Gathering $record): string => route('gathering.show', ['gathering' => $record->slug]))
                     ->openUrlInNewTab()
                     ->visible(fn (Gathering $record): bool => $record->status === 'published' && $record->is_active),
+                Action::make('download_qr')
+                    ->label('Tải QR')
+                    ->icon('heroicon-o-qr-code')
+                    ->color('gray')
+                    ->action(fn (Gathering $record): StreamedResponse => static::downloadQr(
+                        static::invitationUrl($record),
+                        'qr-'.$record->slug,
+                        'png',
+                    )),
                 EditAction::make(),
             ])
             ->bulkActions([
                 BulkActionGroup::make([DeleteBulkAction::make()]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function invitationUrl(Gathering $record): string
+    {
+        return route('gathering.show', ['gathering' => $record->slug]);
+    }
+
+    /**
+     * Tải mã QR (PNG hoặc SVG) trỏ tới một link thiệp; tạo ngay trên server.
+     */
+    public static function downloadQr(string $url, string $basename, string $format): StreamedResponse
+    {
+        $isPng = $format === 'png';
+        $content = $isPng ? InvitationQr::png($url) : InvitationQr::downloadSvg($url);
+
+        return response()->streamDownload(
+            function () use ($content): void {
+                echo $content;
+            },
+            $basename.'.'.($isPng ? 'png' : 'svg'),
+            ['Content-Type' => $isPng ? 'image/png' : 'image/svg+xml'],
+        );
     }
 
     public static function getRelations(): array

@@ -14,6 +14,15 @@ class GatheringController extends Controller
 {
     private const DEFAULT_TEMPLATE_VIEW = 'templates.gathering-cheers';
 
+    /**
+     * Trường RSVP mở rộng: chỉ mẫu nào có ô nhập tương ứng mới gửi lên,
+     * mẫu không gửi thì dữ liệu cũ của khách được giữ nguyên.
+     */
+    private const OPTIONAL_RSVP_RULES = [
+        'organization' => 'nullable|string|max:255',
+        'guest_count' => 'nullable|integer|min:1|max:20',
+    ];
+
     public function show(Gathering $gathering)
     {
         return $this->render($gathering);
@@ -44,12 +53,15 @@ class GatheringController extends Controller
             'rsvp_status' => 'required|in:attending,declined',
             'phone' => 'nullable|string|max:30',
             'note' => 'nullable|string|max:1000',
+            ...self::OPTIONAL_RSVP_RULES,
         ]);
 
         $guest->update([
             'rsvp_status' => $validated['rsvp_status'],
             'phone' => $validated['phone'] ?? $guest->phone,
             'note' => $validated['note'] ?? $guest->note,
+            'organization' => $validated['organization'] ?? $guest->organization,
+            'guest_count' => $validated['guest_count'] ?? $guest->guest_count,
             'responded_at' => now(),
         ]);
 
@@ -80,6 +92,7 @@ class GatheringController extends Controller
             'rsvp_status' => 'required|in:attending,declined',
             'phone' => 'nullable|string|max:30',
             'note' => 'nullable|string|max:1000',
+            ...self::OPTIONAL_RSVP_RULES,
         ]);
 
         $name = trim((string) preg_replace('/\s+/', ' ', $validated['name']));
@@ -95,6 +108,8 @@ class GatheringController extends Controller
             'rsvp_status' => $validated['rsvp_status'],
             'phone' => $validated['phone'] ?? null,
             'note' => $validated['note'] ?? null,
+            'organization' => $validated['organization'] ?? null,
+            'guest_count' => $validated['guest_count'] ?? 1,
             'responded_at' => now(),
         ]);
 

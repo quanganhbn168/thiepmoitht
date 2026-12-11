@@ -53,6 +53,7 @@ class Gathering extends Model implements HasMedia
         $this->addMediaCollection('cover')->useDisk('public')->singleFile();
         $this->addMediaCollection('share')->useDisk('public')->singleFile();
         $this->addMediaCollection('payment_qr')->useDisk('public')->singleFile();
+        $this->addMediaCollection('invite_qr')->useDisk('public')->singleFile();
         $this->addMediaCollection('gallery')->useDisk('public');
     }
 

@@ -106,6 +106,13 @@ class TemplateSeeder extends Seeder
                 'is_active' => true,
             ],
             [
+                'name' => 'Kỷ niệm 15 năm - Toàn Nam',
+                'view_path' => 'templates.gathering-toan-nam-15',
+                'type' => 'gathering',
+                'required_tier' => 'standard',
+                'is_active' => true,
+            ],
+            [
                 'name' => 'Thiệp cưới - Modern',
                 'view_path' => 'templates.wedding-modern',
                 'type' => 'wedding',

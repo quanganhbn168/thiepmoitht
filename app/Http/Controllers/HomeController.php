@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use App\Models\Gathering;
 use App\Models\Reunion;
 
 class HomeController extends Controller
@@ -24,7 +25,18 @@ class HomeController extends Controller
         if ($reunion) {
             return app(ReunionController::class)->show($reunion, request());
         }
-        
+
+        // Link ngắn cho thiệp hội ngộ/sự kiện (in lên QR): /{slug} → /hoi-ngo/{slug}.
+        $gathering = Gathering::query()
+            ->where('slug', $slug)
+            ->where('status', 'published')
+            ->where('is_active', true)
+            ->first();
+
+        if ($gathering) {
+            return redirect()->route('gathering.show', ['gathering' => $gathering->slug]);
+        }
+
         abort(404);
     }
 }

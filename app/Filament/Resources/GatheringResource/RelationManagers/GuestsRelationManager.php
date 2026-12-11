@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\GatheringResource\RelationManagers;
 
+use App\Filament\Resources\GatheringResource;
 use App\Models\GatheringGuest;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
 use Filament\Forms\Components\TextInput;
@@ -50,6 +52,15 @@ class GuestsRelationManager extends RelationManager
                 ->label('Số điện thoại')
                 ->tel()
                 ->maxLength(30),
+            TextInput::make('organization')
+                ->label('Đơn vị / Công ty')
+                ->maxLength(255),
+            TextInput::make('guest_count')
+                ->label('Số người tham dự')
+                ->numeric()
+                ->minValue(1)
+                ->maxValue(20)
+                ->default(1),
             Textarea::make('note')
                 ->label('Lời nhắn riêng')
                 ->placeholder('VD: Cả nhóm mong chờ màn karaoke của ông đấy!')
@@ -70,6 +81,10 @@ class GuestsRelationManager extends RelationManager
                 })->formatStateUsing(fn (string $state): string => match ($state) {
                     'attending' => 'Có mặt', 'declined' => 'Vắng mặt', default => 'Chưa phản hồi',
                 }),
+                TextColumn::make('organization')->label('Đơn vị')->searchable()->toggleable(),
+                TextColumn::make('guest_count')->label('Số người')->toggleable(),
+                TextColumn::make('phone')->label('SĐT')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('note')->label('Lời nhắn / lời chúc')->limit(60)->tooltip(fn (GatheringGuest $record): ?string => $record->note)->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('responded_at')->label('Phản hồi lúc')->dateTime('H:i d/m/Y')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('invitation_url')
                     ->label('Link mời riêng')
@@ -136,7 +151,23 @@ class GuestsRelationManager extends RelationManager
 
                 CreateAction::make()->label('Thêm từng khách'),
             ])
-            ->actions([EditAction::make(), DeleteAction::make()])
+            ->actions([
+                Action::make('download_guest_qr')
+                    ->label('QR riêng')
+                    ->icon('heroicon-o-qr-code')
+                    ->color('gray')
+                    ->tooltip('Tải mã QR mở đúng link mời riêng của khách này')
+                    ->action(fn (GatheringGuest $record): StreamedResponse => GatheringResource::downloadQr(
+                        route('gathering.invitation.show', [
+                            'gathering' => $this->getOwnerRecord()->slug,
+                            'guest' => $record->code,
+                        ]),
+                        'qr-'.$this->getOwnerRecord()->slug.'-'.$record->code,
+                        'png',
+                    )),
+                EditAction::make(),
+                DeleteAction::make(),
+            ])
             ->defaultSort('created_at', 'desc');
     }
 }
