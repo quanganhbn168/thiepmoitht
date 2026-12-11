@@ -36,7 +36,7 @@ test('admin xem và tải mã QR của thiệp', async ({ page, baseURL }, testI
     const modal = page.locator('.fi-modal-window', { hasText: 'Mã QR link thiệp chung' });
     await expect(modal).toBeVisible();
     await expect(modal.locator('[data-invitation-qr] svg')).toBeVisible();
-    await expect(modal.getByText(`${new URL(baseURL).origin}/hoi-ngo/${SLUG}`)).toBeVisible();
+    await expect(modal.getByText(`${new URL(baseURL).origin}/${SLUG}`, { exact: true })).toBeVisible();
     // Cửa sổ Filament có hiệu ứng phóng to khi mở: chờ xong hiệu ứng rồi mới đo khung QR.
     await expect.poll(async () => Math.round((await modal.locator('[data-invitation-qr]').boundingBox()).width)).toBe(240);
     if (SHOT_DIR) {

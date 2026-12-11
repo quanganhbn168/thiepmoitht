@@ -311,11 +311,13 @@ class Reunion extends Model implements HasMedia
             $slug = $baseSlug;
             $counter = 1;
 
+            // Thiệp sự kiện cũng nằm ở /{slug}: không lấy trùng slug của nó.
             while (
                 static::query()
                     ->where('slug', $slug)
                     ->where('id', '!=', $reunion->id)
                     ->exists()
+                || Gathering::query()->where('slug', $slug)->exists()
             ) {
                 $slug = $baseSlug . '-' . $counter;
                 $counter++;

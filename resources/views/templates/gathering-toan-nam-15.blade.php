@@ -30,7 +30,7 @@
     $weekday = $eventAt ? \Illuminate\Support\Str::ucfirst($eventAt->locale('vi')->translatedFormat('l')) : null;
     $venueLine = collect([$gathering->venue_name, $gathering->venue_address])->filter()->implode(', ');
     $mapUrl = $gathering->map_url ?: ($venueLine !== '' ? 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($venueLine) : null);
-    $mapEmbedUrl = $venueLine !== '' ? 'https://maps.google.com/maps?q='.rawurlencode($venueLine).'&z=16&output=embed' : null;
+    $mapEmbedUrl = \App\Support\GoogleMapsLink::embedUrl($gathering->map_url, $venueLine);
     $calendarUrl = $eventAt
         ? 'https://calendar.google.com/calendar/render?'.http_build_query([
             'action' => 'TEMPLATE',
@@ -295,9 +295,6 @@
             background-size: 28px 28px;
         }
         .map iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-        .map__load { position: relative; display: grid; justify-items: center; gap: 8px; padding: 16px; text-decoration: none; color: var(--blue-800); font: 700 .95rem/1.3 var(--display); }
-        .map__load svg { width: 40px; height: 40px; color: var(--blue-600); filter: drop-shadow(0 8px 10px rgba(12, 58, 145, .3)); }
-        .map__load small { font: 500 .8rem/1.3 var(--body); color: var(--muted); }
         .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
         .btn {
             display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 12px 16px; border-radius: 14px; border: 1.5px solid var(--blue-700);
@@ -512,13 +509,9 @@
                     @if($gathering->venue_address)<p class="place__address">{{ $gathering->venue_address }}</p>@endif
                     @if($eventAt)<p class="place__time">{{ $eventAt->format('H:i') }} · {{ $weekday }}, ngày {{ $eventAt->format('d.m.Y') }}</p>@endif
                     @if($mapEmbedUrl)
-                        {{-- Bản đồ Google chỉ tải khi khách bấm, trang không gọi dịch vụ ngoài lúc mở. --}}
-                        <div class="map" data-map-src="{{ $mapEmbedUrl }}" data-map-title="Bản đồ {{ $venueLine }}">
-                            <a class="map__load" href="{{ $mapUrl }}" target="_blank" rel="noopener" data-map-load>
-                                <svg aria-hidden="true"><use href="#pin"/></svg>
-                                Xem bản đồ
-                                <small>Chạm để mở bản đồ Google</small>
-                            </a>
+                        {{-- Bản đồ hiện sẵn; trình duyệt chỉ tải khi khách cuộn gần tới (loading="lazy"). --}}
+                        <div class="map">
+                            <iframe src="{{ $mapEmbedUrl }}" title="Bản đồ {{ $venueLine }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen data-map></iframe>
                         </div>
                     @endif
                     <div class="actions">
@@ -674,6 +667,6 @@
 
     <script src="{{ asset('vendor/gsap/gsap.min.js') }}" defer></script>
     <script src="{{ asset('vendor/gsap/ScrollTrigger.min.js') }}" defer></script>
-    <script src="{{ asset('js/anniversary-invitation.js') }}?v=2" defer></script>
+    <script src="{{ asset('js/anniversary-invitation.js') }}?v=3" defer></script>
 </body>
 </html>

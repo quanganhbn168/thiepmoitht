@@ -11,7 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        //
+        // Chạy trước khi tìm route: tên miền riêng của khách chỉ mở đúng thiệp đã gắn.
+        $middleware->append(\App\Http\Middleware\ServeCustomDomain::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

@@ -18,7 +18,6 @@
 
     setupCountdown();
     setupRsvpForm();
-    setupMap();
 
     var intro = document.getElementById('intro');
     var hasIntro = root.classList.contains('has-intro') && intro;
@@ -284,25 +283,6 @@
 
         tick();
         timer = setInterval(tick, 1000);
-    }
-
-    // ---------------------------------------------------------------- Bản đồ: bấm mới tải
-    function setupMap() {
-        var map = document.querySelector('[data-map-src]');
-        var trigger = map ? map.querySelector('[data-map-load]') : null;
-        if (!trigger) {
-            return;
-        }
-
-        trigger.addEventListener('click', function (event) {
-            event.preventDefault();
-            var frame = document.createElement('iframe');
-            frame.src = map.getAttribute('data-map-src');
-            frame.title = map.getAttribute('data-map-title') || 'Bản đồ';
-            frame.loading = 'lazy';
-            frame.referrerPolicy = 'no-referrer-when-downgrade';
-            map.replaceChild(frame, trigger);
-        });
     }
 
     // ---------------------------------------------------------------- Form xác nhận

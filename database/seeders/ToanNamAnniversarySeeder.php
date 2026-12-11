@@ -43,7 +43,7 @@ class ToanNamAnniversarySeeder extends Seeder
                 'host_name' => 'Công ty Cổ phần Cơ khí Xây dựng Toàn Nam',
                 'venue_name' => $venueName,
                 'venue_address' => $venueAddress,
-                'map_url' => 'https://www.google.com/maps/search/?api=1&query='.rawurlencode($venueName.', '.$venueAddress),
+                'map_url' => 'https://maps.app.goo.gl/6b8h8jagzy26rdVd9',
                 'contact_name' => 'Mr. Nguyễn Đình Kỳ',
                 'contact_phone' => '0987 654 321',
                 'event_date' => Carbon::parse('2027-01-09'),

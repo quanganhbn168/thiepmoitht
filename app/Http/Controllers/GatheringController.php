@@ -23,6 +23,17 @@ class GatheringController extends Controller
         'guest_count' => 'nullable|integer|min:1|max:20',
     ];
 
+    /**
+     * Link cũ /hoi-ngo/{slug}[/{ma-khach}] → link mới /{slug}[/{ma-khach}], giữ nguyên tham số.
+     */
+    public function redirectLegacyLink(Request $request, string $slug, ?string $code = null)
+    {
+        $path = '/'.$slug.($code !== null ? '/'.$code : '');
+        $query = $request->getQueryString();
+
+        return redirect()->to(url($path).($query ? '?'.$query : ''), 301);
+    }
+
     public function show(Gathering $gathering)
     {
         return $this->render($gathering);
@@ -161,8 +172,8 @@ class GatheringController extends Controller
             ? 'Trân trọng kính mời '.$inviteeName
             : 'Trân trọng kính mời bạn';
         $invitationDescription = $inviteeName !== ''
-            ? $inviteeName.', mời bạn đến chung vui trong buổi hội ngộ '.$gathering->title.'.'
-            : 'Mời bạn đến chung vui trong buổi hội ngộ '.$gathering->title.'.';
+            ? 'Trân trọng kính mời '.$inviteeName.' đến dự '.$gathering->title.'.'
+            : 'Trân trọng kính mời bạn đến dự '.$gathering->title.'.';
         $layoutValue = static function (string $key, string $default = '') use ($layout): string {
             $value = trim((string) data_get($layout, $key));
 
@@ -192,23 +203,22 @@ class GatheringController extends Controller
                 ],
             ]);
         }
-        $invitationUrl = $guest
-            ? route('gathering.invitation.show', ['gathering' => $gathering->slug, 'guest' => $guest->code])
-            : route('gathering.show', ['gathering' => $gathering->slug]);
+        // Link công khai (QR, chia sẻ, canonical): tên miền riêng nếu đã trỏ đúng, không thì tên miền hệ thống.
+        $invitationUrl = $gathering->publicUrl($guest);
 
         $event = (object) [
             'title' => $inviteeName !== ''
                 ? $invitationTitle.' | '.$gathering->title
-                : (data_get($content, 'seo.title') ?: 'Lời mời hội ngộ | '.$gathering->title),
+                : (data_get($content, 'seo.title') ?: 'Thư mời | '.$gathering->title),
             'meta_title' => $inviteeName !== ''
                 ? $invitationTitle.' | '.$gathering->title
-                : (data_get($content, 'seo.title') ?: 'Lời mời hội ngộ | '.$gathering->title),
+                : (data_get($content, 'seo.title') ?: 'Thư mời | '.$gathering->title),
             'meta_description' => $inviteeName !== ''
                 ? $invitationDescription
                 : (data_get($content, 'seo.description') ?: $invitationDescription),
             'url' => $invitationUrl,
             'canonical_url' => $invitationUrl,
-            'main_url' => route('gathering.show', ['gathering' => $gathering->slug]),
+            'main_url' => $gathering->publicUrl(),
             'headline' => data_get($content, 'invitation_headline') ?: 'Kèo này không được vắng mặt',
             'invitation_title' => $invitationTitle,
             'invitation_description' => $invitationDescription,

@@ -2,17 +2,50 @@
 
 namespace App\Models;
 
+use App\Contracts\HasCustomDomain;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Str;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 
-class Gathering extends Model implements HasMedia
+class Gathering extends Model implements HasCustomDomain, HasMedia
 {
     use HasFactory, InteractsWithMedia;
 
+    /**
+     * Thiệp nằm ngay sau tên miền (/{slug}), nên slug không được trùng đường dẫn của hệ thống
+     * hay thư mục tĩnh trong public/.
+     */
+    public const RESERVED_SLUGS = [
+        'admin', 'tai-khoan', 'thiep-cuoi', 'hoi-ngo', 'dashboard', 'login', 'logout', 'register',
+        'profile', 'payment', 'api', 'livewire', 'filament', 'storage', 'build', 'images', 'js',
+        'css', 'fonts', 'vendor', 'up', 'custom-domains', 'forgot-password', 'reset-password',
+        'verify-email', 'confirm-password', 'email', 'password',
+    ];
+
     protected $guarded = [];
+
+    /**
+     * Mẫu slug cho route: chữ thường-gạch-nối, trừ các slug hệ thống ở trên.
+     */
+    public static function slugRoutePattern(): string
+    {
+        $reserved = implode('|', array_map(fn (string $slug): string => preg_quote($slug, '/'), self::RESERVED_SLUGS));
+
+        return '(?!(?:'.$reserved.')(?![a-z0-9-]))[a-z0-9]+(?:-[a-z0-9]+)*';
+    }
+
+    /**
+     * Slug đã bị dùng: slug hệ thống, thiệp họp lớp (cũng nằm ở /{slug}) hoặc thiệp sự kiện khác.
+     */
+    public static function slugIsTaken(string $slug, ?int $ignoreId = null): bool
+    {
+        return in_array($slug, self::RESERVED_SLUGS, true)
+            || Reunion::query()->where('slug', $slug)->exists()
+            || static::query()->where('slug', $slug)->when($ignoreId, fn ($query) => $query->whereKeyNot($ignoreId))->exists();
+    }
 
     protected $casts = [
         'event_date' => 'date',
@@ -35,6 +68,35 @@ class Gathering extends Model implements HasMedia
     public function guests(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(GatheringGuest::class);
+    }
+
+    public function customDomain(): MorphOne
+    {
+        return $this->morphOne(CustomDomain::class, 'domainable');
+    }
+
+    public function customDomainBasePath(): string
+    {
+        return '/'.$this->slug;
+    }
+
+    /**
+     * Link công khai để in QR, chia sẻ, làm canonical: dùng tên miền riêng khi DNS đã được
+     * kiểm tra trỏ đúng, còn không thì dùng link trên tên miền hệ thống.
+     */
+    public function publicUrl(?GatheringGuest $guest = null): string
+    {
+        [$name, $parameters] = $guest
+            ? ['gathering.invitation.show', ['gathering' => $this->slug, 'guest' => $guest->code]]
+            : ['gathering.show', ['gathering' => $this->slug]];
+
+        $domain = $this->customDomain;
+
+        if ($domain?->isVerified()) {
+            return $domain->urlFor(route($name, $parameters, false), $this->customDomainBasePath());
+        }
+
+        return route($name, $parameters);
     }
 
     public function getCoverUrl(): ?string
@@ -68,14 +130,12 @@ class Gathering extends Model implements HasMedia
                 return;
             }
 
-            $base = Str::slug($gathering->title ?: 'hoi-ngo');
-            $slug = $base ?: 'hoi-ngo';
+            $base = Str::slug($gathering->title ?: 'su-kien');
+            $base = $base ?: 'su-kien';
+            $slug = $base;
             $suffix = 2;
 
-            while (static::query()
-                ->where('slug', $slug)
-                ->when($gathering->exists, fn ($query) => $query->where('id', '!=', $gathering->id))
-                ->exists()) {
+            while (static::slugIsTaken($slug, $gathering->exists ? $gathering->id : null)) {
                 $slug = $base . '-' . $suffix++;
             }
 

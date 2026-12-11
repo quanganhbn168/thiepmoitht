@@ -4,7 +4,6 @@ namespace App\Filament\Resources\GatheringResource\Pages;
 
 use App\Filament\Resources\GatheringResource;
 use Filament\Resources\Pages\CreateRecord;
-use Illuminate\Support\Str;
 
 class CreateGathering extends CreateRecord
 {
@@ -12,8 +11,9 @@ class CreateGathering extends CreateRecord
 
     protected function mutateFormDataBeforeCreate(array $data): array
     {
+        // Để trống thì model tự sinh slug không trùng (kể cả slug hệ thống và thiệp họp lớp).
         if (blank($data['slug'] ?? null)) {
-            $data['slug'] = Str::slug((string) ($data['title'] ?? 'hoi-ngo'));
+            unset($data['slug']);
         }
 
         return $data;

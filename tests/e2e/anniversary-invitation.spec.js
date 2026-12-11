@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import path from 'node:path';
 
 const SLUG = 'toan-nam-15-nam';
+const MAP_EMBED_URL = 'https://maps.google.com/maps?q=21.1926709%2C106.0662127&z=17&output=embed';
 const SHOT_DIR = process.env.E2E_SHOT_DIR || '';
 
 async function snap(page, testInfo, name, options = {}) {
@@ -25,17 +26,24 @@ async function scrollThroughPage(page) {
 }
 
 test('màn mở thiệp: khối 15 năm ở giữa, bấm mở thì bay lên đúng vị trí trong hero', async ({ page, baseURL }, testInfo) => {
-    // Tự host toàn bộ: ghi lại mọi request ra ngoài server của mình.
+    // Tự host toàn bộ: ghi lại mọi request ra ngoài server của mình. Riêng khung bản đồ Google
+    // là nội dung nhúng có chủ đích: ghi riêng, và mọi thứ bên trong khung đó là của Google.
     const ownOrigin = new URL(baseURL).origin;
     const externalRequests = [];
+    const mapRequests = [];
     page.on('request', (request) => {
         const url = request.url();
-        if (!url.startsWith('data:') && new URL(url).origin !== ownOrigin) {
+        if (url.startsWith('data:') || new URL(url).origin === ownOrigin) {
+            return;
+        }
+        if (url === MAP_EMBED_URL) {
+            mapRequests.push(url);
+        } else if (request.frame() === page.mainFrame()) {
             externalRequests.push(url);
         }
     });
 
-    await page.goto(`/hoi-ngo/${SLUG}`);
+    await page.goto(`/${SLUG}`);
 
     expect(await page.evaluate(() => typeof window.gsap)).toBe('object');
 
@@ -91,24 +99,26 @@ test('màn mở thiệp: khối 15 năm ở giữa, bấm mở thì bay lên đ�
     const days = Number(await page.locator('[data-unit="days"]').textContent());
     expect(days).toBeGreaterThan(0);
 
-    // Mở trang + cuộn hết: không một request nào ra server ngoài (font, GSAP, ảnh, QR đều tự host).
+    // Mở trang + cuộn hết: trang không tự gọi ra server ngoài (font, GSAP, ảnh, QR đều tự host).
     expect(externalRequests).toEqual([]);
+
+    // Bản đồ hiện sẵn, không cần bấm: cuộn tới là trình duyệt tải, ghim đúng toạ độ nhà hàng
+    // lấy từ link khách dán (không tìm theo chữ địa chỉ).
+    const map = page.locator('.map iframe[data-map]');
+    await expect(map).toBeVisible();
+    await expect(map).toHaveAttribute('src', MAP_EMBED_URL);
+    expect(mapRequests).toEqual([MAP_EMBED_URL]);
+    expect((await map.boundingBox()).height).toBeGreaterThan(200);
 
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(600);
     await snap(page, testInfo, '04-full', { fullPage: true });
-
-    // Bản đồ Google chỉ tải khi khách bấm "Xem bản đồ".
-    const map = page.locator('[data-map-src]');
-    await expect(map.locator('iframe')).toHaveCount(0);
-    await map.getByText('Xem bản đồ').click();
-    await expect(map.locator('iframe')).toHaveAttribute('src', /maps\.google\.com/);
 });
 
 test('xác nhận tham dự ở link chung chuyển sang link riêng, link riêng gọi đúng tên khách', async ({ page }, testInfo) => {
     const guestName = `Khách thử ${testInfo.project.name}`;
 
-    await page.goto(`/hoi-ngo/${SLUG}`);
+    await page.goto(`/${SLUG}`);
     await page.locator('#openInvite').click();
     await expect(page.locator('#intro')).toHaveCount(0, { timeout: 6000 });
 
@@ -129,7 +139,7 @@ test('xác nhận tham dự ở link chung chuyển sang link riêng, link riên
 
     await form.getByRole('button', { name: 'Xác nhận tham dự' }).click();
 
-    await expect(page).toHaveURL(new RegExp(`/hoi-ngo/${SLUG}/khach-thu-`));
+    await expect(page).toHaveURL(new RegExp(`:\\d+/${SLUG}/khach-thu-`)); // link riêng không có /hoi-ngo/
     await expect(page.locator('#intro')).toBeHidden(); // vừa gửi xong: bỏ màn mở thiệp
     const thanks = page.locator('#xac-nhan .alert--ok');
     await expect(thanks).toBeVisible();

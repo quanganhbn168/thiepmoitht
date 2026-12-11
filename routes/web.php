@@ -2,7 +2,12 @@
 
 use App\Filament\Customer\Pages\CustomerDashboard;
 use App\Filament\Pages\Dashboard;
+use App\Http\Controllers\CustomDomainTlsCheckController;
 use App\Http\Controllers\GatheringController;
+use App\Http\Controllers\HomeController;
+use App\Models\Gathering;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReunionController;
 use App\Http\Controllers\WeddingController;
@@ -45,16 +50,33 @@ Route::get('/{reunion:slug}/thong-bao', [ReunionController::class, 'showNotifica
 Route::post('/{reunion:slug}/rsvp', [ReunionController::class, 'storeRsvp'])->name('reunion.rsvp.store');
 Route::post('/{reunion:slug}/message', [ReunionController::class, 'storeMessage'])->name('reunion.message.store');
 
-// Hội ngộ có module và URL riêng, không dùng chung dữ liệu với thiệp họp lớp.
-// Scoped bindings đảm bảo mã khách chỉ được mở trong đúng buổi hội ngộ của họ.
+Route::get('/thiep-cuoi/{wedding:slug}', [WeddingController::class, 'show'])->name('wedding.show');
+
+// Máy chủ web hỏi trước khi cấp SSL cho tên miền riêng của khách (xem CustomDomainTlsCheckController).
+Route::get('/custom-domains/tls-check', CustomDomainTlsCheckController::class)->name('custom-domains.tls-check');
+
+// Link cũ /hoi-ngo/... (QR, link đã gửi trước đây): chuyển hẳn sang link mới; form cũ vẫn gửi được.
+Route::get('/hoi-ngo/{slug}/{code?}', [GatheringController::class, 'redirectLegacyLink'])->name('gathering.legacy');
 Route::scopeBindings()->group(function (): void {
-    Route::get('/hoi-ngo/{gathering:slug}', [GatheringController::class, 'show'])->name('gathering.show');
-    Route::post('/hoi-ngo/{gathering:slug}/xac-nhan', [GatheringController::class, 'storeSharedRsvp'])->name('gathering.shared-rsvp.store');
-    Route::get('/hoi-ngo/{gathering:slug}/{guest:code}', [GatheringController::class, 'showInvitation'])->name('gathering.invitation.show');
-    Route::post('/hoi-ngo/{gathering:slug}/{guest:code}/xac-nhan', [GatheringController::class, 'storeRsvp'])->name('gathering.rsvp.store');
+    Route::post('/hoi-ngo/{gathering:slug}/xac-nhan', [GatheringController::class, 'storeSharedRsvp']);
+    Route::post('/hoi-ngo/{gathering:slug}/{guest:code}/xac-nhan', [GatheringController::class, 'storeRsvp']);
 });
 
-Route::get('/thiep-cuoi/{wedding:slug}', [WeddingController::class, 'show'])->name('wedding.show');
+// Thiệp sự kiện nằm ngay sau tên miền: /{slug} là link chung, /{slug}/{ma-khach} là link mời riêng.
+// Scoped bindings đảm bảo mã khách chỉ được mở trong đúng thiệp của họ. Slug không phải thiệp sự kiện
+// thì chuyển cho thiệp họp lớp (cũng nằm ở /{slug}).
+Route::scopeBindings()->where(['gathering' => Gathering::slugRoutePattern()])->group(function (): void {
+    Route::get('/{gathering:slug}', [GatheringController::class, 'show'])
+        ->name('gathering.show')
+        // Giá trị trả về đi thẳng qua middleware (không qua router) nên phải tự đổi view thành response.
+        ->missing(fn (Request $request) => Router::toResponse(
+            $request,
+            app(HomeController::class)->resolveSlug((string) $request->route('gathering')),
+        ));
+    Route::post('/{gathering:slug}/xac-nhan', [GatheringController::class, 'storeSharedRsvp'])->name('gathering.shared-rsvp.store');
+    Route::get('/{gathering:slug}/{guest:code}', [GatheringController::class, 'showInvitation'])->name('gathering.invitation.show');
+    Route::post('/{gathering:slug}/{guest:code}/xac-nhan', [GatheringController::class, 'storeRsvp'])->name('gathering.rsvp.store');
+});
 
 // Fallback: /{slug} can be reunion
 Route::get('/{slug}', [\App\Http\Controllers\HomeController::class, 'resolveSlug'])

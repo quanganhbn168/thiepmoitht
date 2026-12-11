@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
-use App\Models\Gathering;
 use App\Models\Reunion;
 
 class HomeController extends Controller
@@ -26,17 +25,7 @@ class HomeController extends Controller
             return app(ReunionController::class)->show($reunion, request());
         }
 
-        // Link ngắn cho thiệp hội ngộ/sự kiện (in lên QR): /{slug} → /hoi-ngo/{slug}.
-        $gathering = Gathering::query()
-            ->where('slug', $slug)
-            ->where('status', 'published')
-            ->where('is_active', true)
-            ->first();
-
-        if ($gathering) {
-            return redirect()->route('gathering.show', ['gathering' => $gathering->slug]);
-        }
-
+        // Thiệp sự kiện được route /{gathering:slug} mở trực tiếp; tới đây là không có thiệp nào.
         abort(404);
     }
 }

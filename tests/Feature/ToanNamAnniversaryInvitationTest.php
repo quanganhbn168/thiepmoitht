@@ -14,13 +14,36 @@ use Database\Seeders\ToanNamAnniversarySeeder;
 use Filament\Facades\Filament;
 use Livewire\Livewire;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ToanNamAnniversaryInvitationTest extends TestCase
 {
     use RefreshDatabase;
+
+    private const MAP_SHORT_LINK = 'https://maps.app.goo.gl/6b8h8jagzy26rdVd9';
+
+    // Nơi link rút gọn của khách thật sự chuyển tới (lấy từ Google ngày 11.12.2026).
+    private const MAP_FULL_LINK = 'https://www.google.com/maps/place/Nh%C3%A0+h%C3%A0ng+Dolphin+-+Trung+t%C3%A2m+T%E1%BB%95+ch%E1%BB%A9c+s%E1%BB%B1+ki%E1%BB%87n+%26+Ti%E1%BB%87c+c%C6%B0%E1%BB%9Bi+Dolphin+Palace/@21.1926709,106.0636378,17z/data=!3m1!4b1!4m6!3m5!1s0x31350d0062ca7ead:0xa4d3d5406340363c!8m2!3d21.1926709!4d106.0662127!16s%2Fg%2F11ltjn4_sd!18m1!1e1?entry=tts';
+
+    /** Mã Google trả về khi mở link rút gọn; từng test có thể đổi trước khi gửi request. */
+    private int $mapShortLinkStatus = 302;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Test không được gọi ra mạng thật; Google Maps trả lời giả như ngoài đời.
+        Http::preventStrayRequests();
+        Http::fake([
+            'maps.app.goo.gl/*' => fn () => $this->mapShortLinkStatus === 302
+                ? Http::response('', 302, ['Location' => self::MAP_FULL_LINK])
+                : Http::response('', $this->mapShortLinkStatus),
+        ]);
+    }
 
     private function seedInvitation(): Gathering
     {
@@ -70,6 +93,54 @@ class ToanNamAnniversaryInvitationTest extends TestCase
         // Chưa upload QR: thiệp tự nhúng QR do server tạo, trỏ về link thiệp chung.
         $mainUrl = route('gathering.show', $gathering);
         $response->assertSee('<div class="qr__code" role="img" aria-label="Mã QR mở thư mời">'.InvitationQr::inlineSvg($mainUrl).'</div>', false);
+    }
+
+    public function test_map_short_link_is_expanded_to_the_exact_pin_once(): void
+    {
+        $gathering = $this->seedInvitation();
+        $this->assertSame(self::MAP_SHORT_LINK, $gathering->map_url);
+
+        $embed = '<iframe src="https://maps.google.com/maps?q=21.1926709%2C106.0662127&amp;z=17&amp;output=embed"';
+
+        $this->get(route('gathering.show', $gathering))->assertOk()->assertSee($embed, false);
+        $this->get(route('gathering.show', $gathering))->assertOk()->assertSee($embed, false);
+
+        // Nút "Chỉ đường" vẫn mở đúng link khách dán; Google chỉ bị hỏi một lần, lần sau lấy cache.
+        $this->get(route('gathering.show', $gathering))->assertSee('href="'.self::MAP_SHORT_LINK.'"', false);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (HttpRequest $request): bool => $request->url() === self::MAP_SHORT_LINK);
+    }
+
+    public function test_map_falls_back_to_the_venue_text_when_the_link_cannot_be_resolved(): void
+    {
+        $this->mapShortLinkStatus = 404;
+        $gathering = $this->seedInvitation();
+
+        $this->get(route('gathering.show', $gathering))
+            ->assertOk()
+            ->assertSee('<iframe src="https://maps.google.com/maps?q='.rawurlencode('Nhà hàng Dolphin, 119A Âu Cơ, P. Kinh Bắc, Bắc Ninh').'&amp;z=17&amp;output=embed"', false);
+    }
+
+    public function test_full_map_links_are_used_without_calling_google(): void
+    {
+        $gathering = $this->seedInvitation();
+
+        $cases = [
+            self::MAP_FULL_LINK => '21.1926709%2C106.0662127',
+            'https://www.google.com/maps/@21.18,106.07,15z' => '21.18%2C106.07',
+            'https://www.google.com/maps/place/Nh%C3%A0+h%C3%A0ng+Dolphin/' => rawurlencode('Nhà hàng Dolphin'),
+            'https://www.google.com/maps/search/?api=1&query=Dolphin+Palace+B%E1%BA%AFc+Ninh' => rawurlencode('Dolphin Palace Bắc Ninh'),
+        ];
+
+        foreach ($cases as $link => $query) {
+            $gathering->update(['map_url' => $link]);
+
+            $this->get(route('gathering.show', $gathering))
+                ->assertOk()
+                ->assertSee('<iframe src="https://maps.google.com/maps?q='.$query.'&amp;z=17&amp;output=embed"', false);
+        }
+
+        Http::assertNothingSent();
     }
 
     public function test_generated_qr_scans_back_to_the_invitation_link(): void
@@ -208,15 +279,88 @@ class ToanNamAnniversaryInvitationTest extends TestCase
         $this->assertDatabaseCount('gathering_guests', 0);
     }
 
-    public function test_short_link_redirects_only_for_published_invitations(): void
+    public function test_links_have_no_hoi_ngo_prefix_and_only_published_invitations_open(): void
     {
         $gathering = $this->seedInvitation();
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
 
-        $this->get('/'.ToanNamAnniversarySeeder::SLUG)
-            ->assertRedirect(route('gathering.show', $gathering));
+        $this->assertSame(url('/toan-nam-15-nam'), route('gathering.show', $gathering));
+        $this->assertSame(url('/toan-nam-15-nam/nguyen-van-a'), route('gathering.invitation.show', [$gathering, $guest]));
+
+        $this->get('/toan-nam-15-nam')->assertOk()->assertSee('js/anniversary-invitation.js', false);
+        $this->get('/toan-nam-15-nam/nguyen-van-a')->assertOk()->assertSee('value="Nguyễn Văn A" readonly', false);
+
+        // Trang thiệp và câu giới thiệu khi chia sẻ link không còn chữ "hội ngộ".
+        foreach (['/toan-nam-15-nam', '/toan-nam-15-nam/nguyen-van-a'] as $path) {
+            $html = mb_strtolower($this->get($path)->getContent());
+            $this->assertStringNotContainsString('hội ngộ', $html, $path);
+            $this->assertStringNotContainsString('hoi-ngo', $html, $path);
+        }
 
         $gathering->update(['status' => 'draft']);
 
-        $this->get('/'.ToanNamAnniversarySeeder::SLUG)->assertNotFound();
+        $this->get('/toan-nam-15-nam')->assertNotFound();
+        $this->get('/toan-nam-15-nam/nguyen-van-a')->assertNotFound();
+    }
+
+    public function test_old_hoi_ngo_links_move_permanently_to_the_new_links(): void
+    {
+        $gathering = $this->seedInvitation();
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+
+        $this->get('/hoi-ngo/toan-nam-15-nam')
+            ->assertStatus(301)
+            ->assertRedirect(url('/toan-nam-15-nam'));
+        $this->get('/hoi-ngo/toan-nam-15-nam/nguyen-van-a?utm_source=zalo')
+            ->assertStatus(301)
+            ->assertRedirect(url('/toan-nam-15-nam/nguyen-van-a?utm_source=zalo'));
+
+        // Trang cũ còn mở trên máy khách vẫn gửi xác nhận được.
+        $this->post('/hoi-ngo/toan-nam-15-nam/nguyen-van-a/xac-nhan', ['rsvp_status' => 'declined'])
+            ->assertRedirect(route('gathering.invitation.show', [$gathering, $guest]));
+        $this->assertSame('declined', $guest->refresh()->rsvp_status);
+    }
+
+    public function test_reunion_pages_still_open_at_their_slug(): void
+    {
+        $this->seedInvitation();
+        $reunion = \App\Models\Reunion::query()->create([
+            'school_name' => 'THPT Thử Nghiệm',
+            'class_name' => '12A1',
+            'graduation_year' => '2001',
+            'status' => 'published',
+        ]);
+
+        $this->get('/'.$reunion->slug)->assertOk()->assertSee('THPT Thử Nghiệm');
+        $this->get('/khong-co-thiep-nao')->assertNotFound();
+    }
+
+    public function test_slugs_never_collide_with_system_paths_or_reunions(): void
+    {
+        $reunion = \App\Models\Reunion::query()->create(['school_name' => 'Trùng', 'class_name' => 'Tên', 'graduation_year' => '2026']);
+
+        // Tự sinh slug: tránh slug hệ thống và slug thiệp họp lớp.
+        $this->assertSame('admin-2', Gathering::query()->create(['title' => 'Admin'])->slug);
+        $this->assertSame($reunion->slug.'-2', Gathering::query()->create(['title' => $reunion->slug])->slug);
+
+        // Nhập tay trong admin: báo lỗi.
+        $gathering = $this->seedInvitation();
+        $this->actingAs(User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL]));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        foreach (['admin', 'hoi-ngo', 'images', $reunion->slug, 'admin-2'] as $slug) {
+            Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+                ->fillForm(['slug' => $slug])
+                ->call('save')
+                ->assertHasFormErrors(['slug']);
+        }
+
+        Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+            ->fillForm(['slug' => 'toan-nam-15-nam'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // Thiệp họp lớp tự sinh slug cũng tránh slug thiệp sự kiện đã có.
+        $this->assertSame('toan-nam-15-nam-1', \App\Models\Reunion::query()->create(['school_name' => 'Toan', 'class_name' => 'Nam', 'graduation_year' => '15 nam'])->slug);
     }
 }

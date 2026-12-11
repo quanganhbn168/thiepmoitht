@@ -4,12 +4,15 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\GatheringResource\Pages;
 use App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager;
+use App\Models\CustomDomain;
 use App\Models\Gathering;
 use App\Models\Template;
 use App\Support\InvitationQr;
 use App\Support\VietQrBanks;
+use Closure;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Group;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
@@ -81,9 +84,14 @@ class GatheringResource extends Resource
                                 ->label('Slug sự kiện')
                                 ->placeholder('VD: tat-nien-anh-em-2026')
                                 ->required(fn (string $operation): bool => $operation === 'edit')
-                                ->unique(ignoreRecord: true)
                                 ->rule('regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
-                                ->helperText('Chỉ phần tên sự kiện, không thêm “hoi-ngo”. Link chung: /hoi-ngo/{slug}; link cá nhân: /hoi-ngo/{slug}/{ten-khach}.'),
+                                // Thiệp nằm ngay sau tên miền nên không được trùng đường dẫn hệ thống hay thiệp họp lớp.
+                                ->rule(fn (?Gathering $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                                    if (is_string($value) && $value !== '' && Gathering::slugIsTaken($value, $record?->getKey())) {
+                                        $fail('Slug này đã được dùng (trùng thiệp khác hoặc đường dẫn của hệ thống).');
+                                    }
+                                })
+                                ->helperText('Link chung: tên-miền/{slug}; link mời riêng: tên-miền/{slug}/{ten-khach}.'),
 
                             TextInput::make('host_name')
                                 ->label('Người/Ban đứng ra mời')
@@ -439,7 +447,7 @@ class GatheringResource extends Resource
                                         return new HtmlString('<span style="color:#64748b">Lưu thiệp trước để lấy link chung và thêm khách mời riêng.</span>');
                                     }
 
-                                    $url = route('gathering.show', ['gathering' => $record->slug]);
+                                    $url = $record->publicUrl();
 
                                     return new HtmlString('<a href="'.e($url).'" target="_blank" style="color:#2563eb;font-weight:600">'.e($url).'</a>');
                                 })
@@ -447,9 +455,86 @@ class GatheringResource extends Resource
                                 ->columnSpanFull(),
                         ])
                         ->columns(2),
+
+                    Tab::make('Tên miền riêng')
+                        ->icon('heroicon-o-globe-alt')
+                        ->hidden(fn (): bool => auth()->user()?->isCustomer() ?? false)
+                        ->schema([
+                            Group::make()
+                                // Xoá trắng ô tên miền thì gỡ tên miền khỏi thiệp.
+                                ->relationship('customDomain', condition: fn (?array $state): bool => filled($state['host'] ?? null))
+                                ->schema([
+                                    TextInput::make('host')
+                                        ->label('Tên miền riêng')
+                                        ->placeholder('VD: 15nam.cokhitoannam.com')
+                                        ->helperText('Để trống nếu chỉ dùng link của hệ thống. Nên dùng tên miền con (15nam.tenmien.com) để không ảnh hưởng website chính của khách.')
+                                        ->live(onBlur: true)
+                                        ->afterStateUpdated(fn (Set $set, ?string $state) => $set('host', CustomDomain::normalizeHost($state) ?: null))
+                                        ->dehydrateStateUsing(fn (?string $state): string => CustomDomain::normalizeHost($state))
+                                        // Kiểm tra trên giá trị đã chuẩn hoá, vì khách hay dán cả link có https:// hay chữ hoa.
+                                        ->rule(fn (?CustomDomain $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                                            $host = CustomDomain::normalizeHost(is_string($value) ? $value : '');
+
+                                            if (! preg_match(CustomDomain::HOST_PATTERN, $host)) {
+                                                $fail('Tên miền không hợp lệ. Ví dụ đúng: 15nam.cokhitoannam.com');
+                                            } elseif (CustomDomain::isAppHost($host)) {
+                                                $fail('Đây là tên miền của chính hệ thống thiệp.');
+                                            } elseif (CustomDomain::query()->where('host', $host)->when($record?->exists, fn ($query) => $query->whereKeyNot($record->getKey()))->exists()) {
+                                                $fail('Tên miền này đã được gắn cho một thiệp khác.');
+                                            }
+                                        }),
+                                ]),
+
+                            \Filament\Forms\Components\Placeholder::make('custom_domain_status')
+                                ->label('Trạng thái')
+                                ->content(fn (?Gathering $record): HtmlString => static::customDomainStatus($record))
+                                ->visibleOn('edit'),
+
+                            \Filament\Forms\Components\Placeholder::make('custom_domain_dns')
+                                ->label('Cách trỏ tên miền về hệ thống')
+                                ->content(fn (): HtmlString => static::customDomainDnsGuide()),
+                        ]),
                 ])
                 ->columnSpanFull(),
         ]);
+    }
+
+    protected static function customDomainStatus(?Gathering $record): HtmlString
+    {
+        $domain = $record?->customDomain()->first();
+
+        if (! $domain) {
+            return new HtmlString('<span style="color:#64748b">Chưa gắn tên miền riêng.</span>');
+        }
+
+        $color = $domain->isVerified() ? '#15803d' : '#b45309';
+        $title = $domain->isVerified()
+            ? 'Đang chạy: link chia sẻ và mã QR dùng '.$domain->host
+            : 'Chờ trỏ DNS: link chia sẻ và mã QR vẫn dùng link của hệ thống cho tới khi kiểm tra đạt';
+        $detail = $domain->last_checked_at
+            ? 'Kiểm tra lúc '.$domain->last_checked_at->format('H:i d/m/Y').': '.$domain->last_check_message
+            : 'Chưa kiểm tra. Trỏ DNS xong, bấm nút “Kiểm tra tên miền” ở đầu trang.';
+
+        return new HtmlString(
+            '<div style="color:'.$color.';font-weight:600">'.e($title).'</div>'
+            .'<div style="color:#475569;margin-top:4px">'.e($detail).'</div>'
+        );
+    }
+
+    protected static function customDomainDnsGuide(): HtmlString
+    {
+        $target = (string) config('custom_domains.target');
+        $ips = config('custom_domains.server_ips', []);
+        $ipText = $ips !== [] ? implode(', ', $ips) : 'IP máy chủ (cùng IP với '.$target.')';
+        $code = fn (string $text): string => '<code style="background:#f1f5f9;padding:1px 6px;border-radius:4px">'.e($text).'</code>';
+
+        return new HtmlString(
+            '<ol style="margin:0;padding-left:18px;line-height:1.7">'
+            .'<li>Tên miền con, vd '.$code('15nam.cokhitoannam.com').': tạo bản ghi '.$code('CNAME').', tên '.$code('15nam').', giá trị '.$code($target).'.</li>'
+            .'<li>Tên miền gốc, vd '.$code('toannam15.vn').': tạo bản ghi '.$code('A').', tên '.$code('@').', giá trị '.$code($ipText).'.</li>'
+            .'<li>Lưu thiệp, đợi DNS cập nhật (vài phút đến vài giờ) rồi bấm “Kiểm tra tên miền”. Dùng Cloudflare thì để chế độ chỉ DNS (đám mây xám).</li>'
+            .'</ol>'
+        );
     }
 
     public static function table(Table $table): Table
@@ -467,7 +552,7 @@ class GatheringResource extends Resource
                 Action::make('open')
                     ->label('Mở thiệp')
                     ->icon('heroicon-o-arrow-top-right-on-square')
-                    ->url(fn (Gathering $record): string => route('gathering.show', ['gathering' => $record->slug]))
+                    ->url(fn (Gathering $record): string => $record->publicUrl())
                     ->openUrlInNewTab()
                     ->visible(fn (Gathering $record): bool => $record->status === 'published' && $record->is_active),
                 Action::make('download_qr')
@@ -489,7 +574,7 @@ class GatheringResource extends Resource
 
     public static function invitationUrl(Gathering $record): string
     {
-        return route('gathering.show', ['gathering' => $record->slug]);
+        return $record->publicUrl();
     }
 
     /**

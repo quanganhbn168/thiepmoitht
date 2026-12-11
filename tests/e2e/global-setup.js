@@ -10,4 +10,6 @@ export default function globalSetup() {
     run(['migrate:fresh', '--force']);
     run(['db:seed', '--class=ToanNamAnniversarySeeder', '--force']);
     run(['db:seed', '--class=Tests\\e2e\\AdminUserSeeder', '--force']);
+    run(['db:seed', '--class=Tests\\e2e\\OfflineMapLinkSeeder', '--force']);
+    run(['db:seed', '--class=Tests\\e2e\\CustomDomainSeeder', '--force']);
 }

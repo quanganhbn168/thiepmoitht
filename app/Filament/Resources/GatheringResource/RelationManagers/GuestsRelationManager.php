@@ -88,16 +88,10 @@ class GuestsRelationManager extends RelationManager
                 TextColumn::make('responded_at')->label('Phản hồi lúc')->dateTime('H:i d/m/Y')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('invitation_url')
                     ->label('Link mời riêng')
-                    ->state(fn (GatheringGuest $record): string => route('gathering.invitation.show', [
-                        'gathering' => $this->getOwnerRecord()->slug,
-                        'guest' => $record->code,
-                    ]))
+                    ->state(fn (GatheringGuest $record): string => $this->getOwnerRecord()->publicUrl($record))
                     ->copyable()
                     ->copyMessage('Đã chép link mời riêng')
-                    ->url(fn (GatheringGuest $record): string => route('gathering.invitation.show', [
-                        'gathering' => $this->getOwnerRecord()->slug,
-                        'guest' => $record->code,
-                    ]))
+                    ->url(fn (GatheringGuest $record): string => $this->getOwnerRecord()->publicUrl($record))
                     ->openUrlInNewTab(),
             ])
             ->headerActions([
@@ -158,10 +152,7 @@ class GuestsRelationManager extends RelationManager
                     ->color('gray')
                     ->tooltip('Tải mã QR mở đúng link mời riêng của khách này')
                     ->action(fn (GatheringGuest $record): StreamedResponse => GatheringResource::downloadQr(
-                        route('gathering.invitation.show', [
-                            'gathering' => $this->getOwnerRecord()->slug,
-                            'guest' => $record->code,
-                        ]),
+                        $this->getOwnerRecord()->publicUrl($record),
                         'qr-'.$this->getOwnerRecord()->slug.'-'.$record->code,
                         'png',
                     )),
