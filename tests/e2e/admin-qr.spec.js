@@ -19,7 +19,7 @@ test('admin xem và tải mã QR của thiệp', async ({ page, baseURL }, testI
 
     // Danh sách thiệp: nút "Tải QR" trả về file PNG thật.
     await page.goto('/admin/gatherings');
-    const row = page.locator('tr', { hasText: 'Kỷ niệm 15 năm thành lập Toàn Nam Group' });
+    const row = page.locator('tr', { hasText: 'Kỷ niệm 15 năm thành lập Toàn Nam Jsc' });
     const [listDownload] = await Promise.all([
         page.waitForEvent('download'),
         row.getByRole('button', { name: 'Tải QR' }).click(),

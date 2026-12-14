@@ -41,7 +41,7 @@ class ToanNamAnniversarySeeder extends Seeder
             ['slug' => self::SLUG],
             [
                 'template_id' => $template->id,
-                'title' => 'Kỷ niệm 15 năm thành lập Toàn Nam Group',
+                'title' => 'Kỷ niệm 15 năm thành lập Toàn Nam Jsc',
                 'host_name' => 'Công ty Cổ phần Cơ khí Xây dựng Toàn Nam',
                 'venue_name' => $venueName,
                 'venue_address' => $venueAddress,
@@ -57,7 +57,7 @@ class ToanNamAnniversarySeeder extends Seeder
                     // Mã nhúng Google Maps (Chia sẻ → Nhúng bản đồ) do khách gửi: hiện cả thẻ tên nhà hàng.
                     'map_embed' => self::MAP_EMBED_URL,
                     'invitation_headline' => 'Khát vọng - Đổi mới - Vươn xa',
-                    'introduction' => '<p>Nhân dịp kỷ niệm 15 năm thành lập, Công ty Cổ phần Cơ khí Xây dựng Toàn Nam trân trọng kính mời Quý vị tới tham dự chương trình, cùng nhìn lại chặng đường đã qua và chia vui cùng Toàn Nam Group.</p>',
+                    'introduction' => '<p>Nhân dịp kỷ niệm 15 năm thành lập, Công ty Cổ phần Cơ khí Xây dựng Toàn Nam trân trọng kính mời Quý vị tới tham dự chương trình, cùng nhìn lại chặng đường đã qua và chia vui cùng Toàn Nam Jsc.</p>',
                     'host_note' => 'Sự hiện diện của Quý Anh/Chị là niềm vinh hạnh đối với Toàn Nam',
                     'menu_note' => 'Quý khách vui lòng xác nhận trước ngày 05.01.2027 để Ban Tổ chức đón tiếp chu đáo.',
                     'dress_code' => null,
@@ -70,7 +70,7 @@ class ToanNamAnniversarySeeder extends Seeder
                         ['time' => '21:00 - 21:30', 'title' => 'Bế mạc chương trình', 'description' => ''],
                     ],
                     'seo' => [
-                        'title' => 'Thư mời Lễ kỷ niệm 15 năm thành lập Toàn Nam Group',
+                        'title' => 'Thư mời Lễ kỷ niệm 15 năm thành lập Toàn Nam Jsc',
                         'description' => '15:30 thứ Bảy 09.01.2027 tại Nhà hàng Dolphin, 119A Âu Cơ, P. Kinh Bắc, Bắc Ninh. Khát vọng - Đổi mới - Vươn xa.',
                     ],
                 ],

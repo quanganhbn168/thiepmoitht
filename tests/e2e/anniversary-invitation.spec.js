@@ -144,7 +144,7 @@ test('xác nhận tham dự ở link chung chuyển sang link riêng, link riên
     await expect(page.locator('#intro')).toBeHidden(); // vừa gửi xong: bỏ màn mở thiệp
     const thanks = page.locator('#xac-nhan .alert--ok');
     await expect(thanks).toBeVisible();
-    await expect(thanks).toContainText('Toàn Nam Group rất hân hạnh được đón tiếp Quý vị vào 15:30 ngày 09.01.2027 tại Nhà hàng Dolphin.');
+    await expect(thanks).toContainText('Toàn Nam Jsc rất hân hạnh được đón tiếp Quý vị vào 15:30 ngày 09.01.2027 tại Nhà hàng Dolphin.');
     await expect(thanks).toBeInViewport();
     await expect(page.locator('select[name="guest_count"]')).toHaveValue('2');
     await snap(page, testInfo, '05-rsvp-done');

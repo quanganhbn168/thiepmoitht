@@ -54,8 +54,8 @@
     $currentStatus = old('rsvp_status', $guest && $guest->rsvp_status !== 'pending' ? $guest->rsvp_status : 'attending');
     $currentCount = (int) old('guest_count', $guest?->guest_count ?: 1);
     $thanksMessage = $guest?->rsvp_status === 'declined'
-        ? 'Toàn Nam Group xin cảm ơn Quý vị đã phản hồi. Rất mong có dịp được gặp Quý vị trong thời gian tới.'
-        : 'Cảm ơn Quý vị đã xác nhận! Toàn Nam Group rất hân hạnh được đón tiếp Quý vị'
+        ? 'Toàn Nam Jsc xin cảm ơn Quý vị đã phản hồi. Rất mong có dịp được gặp Quý vị trong thời gian tới.'
+        : 'Cảm ơn Quý vị đã xác nhận! Toàn Nam Jsc rất hân hạnh được đón tiếp Quý vị'
             .($eventAt ? ' vào '.$eventAt->format('H:i').' ngày '.$eventAt->format('d.m.Y') : '')
             .($gathering->venue_name ? ' tại '.$gathering->venue_name : '').'.';
 
@@ -71,7 +71,7 @@
         }
     }
     $gearPath = 'M'.implode(' L', $gearPoints).' Z M152 100 A52 52 0 1 0 48 100 A52 52 0 1 0 152 100 Z';
-    $marquee = ['Toàn Nam Group', 'Kỷ niệm 15 năm thành lập', $yearStart.' – '.$yearEnd, $headline];
+    $marquee = ['Toàn Nam Jsc', 'Kỷ niệm 15 năm thành lập', $yearStart.' – '.$yearEnd, $headline];
 @endphp
 <!doctype html>
 <html lang="vi" class="{{ $skipIntro ? 'skip-intro' : '' }}" @if($rsvpDone || $hasErrors) data-focus="rsvp" @endif>
@@ -416,7 +416,7 @@
     </div>
 
     <header class="hero" id="top">
-        <div class="topbar" data-hero-item aria-label="Toàn Nam Group - Kỷ niệm 15 năm thành lập {{ $yearStart }} – {{ $yearEnd }}">
+        <div class="topbar" data-hero-item aria-label="Toàn Nam Jsc - Kỷ niệm 15 năm thành lập {{ $yearStart }} – {{ $yearEnd }}">
             <div class="topbar__track" aria-hidden="true">
                 @for($copy = 0; $copy < 6; $copy++)
                     <span class="topbar__group">@foreach($marquee as $text)<span>{{ $text }}</span><b>★</b>@endforeach</span>
@@ -497,7 +497,7 @@
                         <div class="countdown__box"><span class="countdown__num" data-unit="minutes">00</span><span class="countdown__label">Phút</span></div>
                         <div class="countdown__box"><span class="countdown__num" data-unit="seconds">00</span><span class="countdown__label">Giây</span></div>
                     </div>
-                    <p class="countdown-live">Sự kiện đang diễn ra - Chào mừng Quý vị đến với Toàn Nam Group!</p>
+                    <p class="countdown-live">Sự kiện đang diễn ra - Chào mừng Quý vị đến với Toàn Nam Jsc!</p>
                 </div>
             </section>
         @endif
@@ -621,7 +621,7 @@
                     </label>
                     <label class="field">
                         <span>Lời chúc gửi tới Toàn Nam</span>
-                        <textarea name="note" rows="3" maxlength="1000" placeholder="Gửi lời chúc mừng kỷ niệm 15 năm Toàn Nam Group...">{{ old('note', $guest?->note) }}</textarea>
+                        <textarea name="note" rows="3" maxlength="1000" placeholder="Gửi lời chúc mừng kỷ niệm 15 năm Toàn Nam Jsc...">{{ old('note', $guest?->note) }}</textarea>
                     </label>
                     <button type="submit" class="btn btn--primary btn--block">{{ $guest && $guest->rsvp_status !== 'pending' ? 'Cập nhật xác nhận' : 'Xác nhận tham dự' }}</button>
                 </form>
@@ -663,7 +663,7 @@
 
         <footer class="footer">
             <img src="{{ $logoUrl }}" alt="" width="929" height="632" loading="lazy">
-            © {{ $yearEnd }} Toàn Nam Group · {{ $yearStart }} – {{ $yearEnd }}
+            © {{ $yearEnd }} Toàn Nam Jsc · {{ $yearStart }} – {{ $yearEnd }}
         </footer>
     </main>
 

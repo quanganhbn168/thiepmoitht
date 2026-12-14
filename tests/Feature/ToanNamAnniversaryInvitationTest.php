@@ -317,7 +317,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
 
         $this->get(route('gathering.invitation.show', [$gathering, $guest]))
             ->assertOk()
-            ->assertSee('<div class="alert alert--ok" role="status">Cảm ơn Quý vị đã xác nhận! Toàn Nam Group rất hân hạnh được đón tiếp Quý vị vào 15:30 ngày 09.01.2027 tại Nhà hàng Dolphin.</div>', false);
+            ->assertSee('<div class="alert alert--ok" role="status">Cảm ơn Quý vị đã xác nhận! Toàn Nam Jsc rất hân hạnh được đón tiếp Quý vị vào 15:30 ngày 09.01.2027 tại Nhà hàng Dolphin.</div>', false);
     }
 
     public function test_personal_rsvp_keeps_existing_values_when_optional_fields_are_missing(): void
