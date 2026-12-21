@@ -502,6 +502,33 @@
             </section>
         @endif
 
+        @if($event->schedule->isNotEmpty())
+            <section class="block" aria-labelledby="timeline-title">
+                <div class="deco deco-photo" data-parallax style="top:-80px;background-image:url('{{ $img('bg-han.jpg') }}')" aria-hidden="true"></div>
+                <svg class="deco deco-gear" data-gear style="bottom:-40px;right:-80px;width:240px;height:240px" aria-hidden="true"><use href="#gear"/></svg>
+                <div class="block__inner reveal">
+                    <h2 class="section-title" id="timeline-title">Timeline chương trình</h2>
+                    <p class="section-sub">{{ $headline }}</p>
+                    <div class="tl" data-timeline>
+                        <span class="tl__track" aria-hidden="true"></span>
+                        <span class="tl__progress" aria-hidden="true"></span>
+                        <ol class="tl__list">
+                            @foreach($event->schedule as $item)
+                                <li class="tl__item">
+                                    <span class="tl__time">{{ $item->time }}</span>
+                                    <span class="tl__dot" aria-hidden="true"></span>
+                                    <div>
+                                        <p class="tl__title">{{ $item->title }}</p>
+                                        @if(filled($item->description))<p class="tl__desc">{{ $item->description }}</p>@endif
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         @if($venueLine !== '')
             <section class="block" aria-labelledby="place-title">
                 <div class="block__inner reveal">
@@ -529,33 +556,6 @@
                                 Lưu vào lịch
                             </a>
                         @endif
-                    </div>
-                </div>
-            </section>
-        @endif
-
-        @if($event->schedule->isNotEmpty())
-            <section class="block" aria-labelledby="timeline-title">
-                <div class="deco deco-photo" data-parallax style="top:-80px;background-image:url('{{ $img('bg-han.jpg') }}')" aria-hidden="true"></div>
-                <svg class="deco deco-gear" data-gear style="bottom:-40px;right:-80px;width:240px;height:240px" aria-hidden="true"><use href="#gear"/></svg>
-                <div class="block__inner reveal">
-                    <h2 class="section-title" id="timeline-title">Timeline chương trình</h2>
-                    <p class="section-sub">{{ $headline }}</p>
-                    <div class="tl" data-timeline>
-                        <span class="tl__track" aria-hidden="true"></span>
-                        <span class="tl__progress" aria-hidden="true"></span>
-                        <ol class="tl__list">
-                            @foreach($event->schedule as $item)
-                                <li class="tl__item">
-                                    <span class="tl__time">{{ $item->time }}</span>
-                                    <span class="tl__dot" aria-hidden="true"></span>
-                                    <div>
-                                        <p class="tl__title">{{ $item->title }}</p>
-                                        @if(filled($item->description))<p class="tl__desc">{{ $item->description }}</p>@endif
-                                    </div>
-                                </li>
-                            @endforeach
-                        </ol>
                     </div>
                 </div>
             </section>
