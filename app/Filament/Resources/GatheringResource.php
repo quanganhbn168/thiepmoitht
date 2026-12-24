@@ -11,6 +11,7 @@ use App\Support\InvitationQr;
 use App\Support\GoogleMapsLink;
 use App\Support\VietQrBanks;
 use Closure;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Group;
@@ -69,7 +70,7 @@ class GatheringResource extends Resource
                     Tab::make('Thông tin chung')
                         ->schema([
                             TextInput::make('title')
-                                ->label('Tên buổi hội ngộ')
+                                ->label('Tên sự kiện')
                                 ->placeholder('VD: Kèo tất niên anh em 2026')
                                 ->required()
                                 ->live(onBlur: true)
@@ -82,17 +83,23 @@ class GatheringResource extends Resource
                                 ->columnSpanFull(),
 
                             TextInput::make('slug')
-                                ->label('Slug sự kiện')
+                                ->label('Đường dẫn thiệp')
+                                // Đổi đường dẫn là mọi link và QR đã gửi hỏng hết: chỉ admin được đổi.
+                                ->disabled(fn (string $operation): bool => $operation === 'edit' && static::isCustomer())
                                 ->placeholder('VD: tat-nien-anh-em-2026')
                                 ->required(fn (string $operation): bool => $operation === 'edit')
                                 ->rule('regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
                                 // Thiệp nằm ngay sau tên miền nên không được trùng đường dẫn hệ thống hay thiệp họp lớp.
                                 ->rule(fn (?Gathering $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
                                     if (is_string($value) && $value !== '' && Gathering::slugIsTaken($value, $record?->getKey())) {
-                                        $fail('Slug này đã được dùng (trùng thiệp khác hoặc đường dẫn của hệ thống).');
+                                        $fail('Đường dẫn này đã được dùng (trùng thiệp khác hoặc đường dẫn của hệ thống).');
                                     }
                                 })
-                                ->helperText('Link chung: tên-miền/{slug}; link mời riêng: tên-miền/{slug}/{ten-khach}.'),
+                                ->helperText(fn (string $operation): string => match (true) {
+                                    ! static::isCustomer() => 'Link chung: tên-miền/{slug}; link mời riêng: tên-miền/{slug}/{ten-khach}.',
+                                    $operation === 'edit' => 'Không đổi được vì link đã gửi cho khách sẽ hỏng.',
+                                    default => 'Để trống thì hệ thống tự tạo theo tên sự kiện.',
+                                }),
 
                             TextInput::make('host_name')
                                 ->label('Người/Ban đứng ra mời')
@@ -110,7 +117,8 @@ class GatheringResource extends Resource
                                     ->value('id'))
                                 ->searchable()
                                 ->preload()
-                                ->helperText('Chưa có mẫu nào trong Kho giao diện thì hệ thống vẫn dùng mẫu “Kèo thân tình” mặc định.'),
+                                ->live()
+                                ->helperText(fn (): ?string => static::isCustomer() ? null : 'Chưa có mẫu nào trong Kho giao diện thì hệ thống vẫn dùng mẫu “Kèo thân tình” mặc định.'),
 
                             Select::make('user_id')
                                 ->relationship('user', 'name')
@@ -122,10 +130,12 @@ class GatheringResource extends Resource
 
                             DatePicker::make('event_date')
                                 ->label('Ngày tổ chức')
+                                ->displayFormat('d/m/Y')
                                 ->native(false),
 
                             DateTimePicker::make('event_time')
                                 ->label('Giờ bắt đầu')
+                                ->displayFormat('H:i d/m/Y')
                                 ->seconds(false)
                                 ->native(false),
 
@@ -136,7 +146,8 @@ class GatheringResource extends Resource
 
                             TextInput::make('venue_address')
                                 ->label('Địa chỉ')
-                                ->maxLength(255),
+                                ->maxLength(255)
+                                ->columnSpanFull(),
 
                             TextInput::make('map_url')
                                 ->label('Link Google Maps')
@@ -185,7 +196,7 @@ class GatheringResource extends Resource
                                 ->columnSpanFull(),
 
                             TextInput::make('content.dress_code')
-                                ->label('Dress code (nếu có)')
+                                ->label('Trang phục (nếu có)')
                                 ->placeholder('VD: Áo tối màu, lên đồ thoải mái'),
 
                             TextInput::make('content.menu_note')
@@ -214,7 +225,7 @@ class GatheringResource extends Resource
                                 ->columnSpanFull(),
                         ]),
 
-                    Tab::make('Ảnh & chia sẻ')
+                    Tab::make('Ảnh')
                         ->schema([
                             SpatieMediaLibraryFileUpload::make('cover')
                                 ->label('Ảnh nền thiệp')
@@ -255,6 +266,9 @@ class GatheringResource extends Resource
                         ]),
 
                     Tab::make('Bố cục Ký ức')
+                        // Chỉ mẫu "Ký ức dựng xây" dùng các ô này.
+                        ->hidden(fn (Get $get): bool => static::isCustomer()
+                            && Template::query()->whereKey($get('template_id'))->value('view_path') !== 'templates.gathering-laird-legacy')
                         ->schema([
                             TextInput::make('content.layout.hero_kicker')
                                 ->label('Dòng giới thiệu trên hero')
@@ -415,6 +429,7 @@ class GatheringResource extends Resource
 
                             DatePicker::make('content.payment.deadline')
                                 ->label('Hạn đóng quỹ (nếu có)')
+                                ->displayFormat('d/m/Y')
                                 ->native(false)
                                 ->visible(fn (Get $get): bool => (bool) $get('content.payment.enabled')),
 
@@ -427,7 +442,7 @@ class GatheringResource extends Resource
                         ])
                         ->columns(2),
 
-                    Tab::make('Trạng thái & SEO')
+                    Tab::make('Hiển thị & chia sẻ')
                         ->schema([
                             Select::make('status')
                                 ->label('Trạng thái')
@@ -436,7 +451,7 @@ class GatheringResource extends Resource
                                 ->required(),
 
                             Toggle::make('is_active')
-                                ->label('Cho phép truy cập công khai')
+                                ->label('Cho khách mở thiệp')
                                 ->default(true)
                                 ->required(),
 
@@ -446,12 +461,12 @@ class GatheringResource extends Resource
                                 ->required(),
 
                             TextInput::make('content.seo.title')
-                                ->label('Tiêu đề SEO / chia sẻ')
+                                ->label('Tiêu đề hiện khi gửi link qua Zalo, Facebook')
                                 ->maxLength(160)
                                 ->columnSpanFull(),
 
                             Textarea::make('content.seo.description')
-                                ->label('Mô tả SEO / chia sẻ')
+                                ->label('Mô tả hiện khi gửi link qua Zalo, Facebook')
                                 ->rows(3)
                                 ->maxLength(300)
                                 ->columnSpanFull(),
@@ -513,6 +528,14 @@ class GatheringResource extends Resource
                 ])
                 ->columnSpanFull(),
         ]);
+    }
+
+    /**
+     * Form dùng chung hai trang; xét theo trang đang mở vì admin có thể mang cả vai trò khách.
+     */
+    protected static function isCustomer(): bool
+    {
+        return Filament::getCurrentPanel()?->getId() === 'customer';
     }
 
     protected static function customDomainStatus(?Gathering $record): HtmlString

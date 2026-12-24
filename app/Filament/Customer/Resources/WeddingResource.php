@@ -11,15 +11,22 @@ class WeddingResource extends BaseWeddingResource
 {
     use PreventsDeletion;
 
-    protected static ?string $navigationGroup = 'Thiệp của tôi';
+    protected static ?string $navigationGroup = null;
 
     protected static ?string $navigationLabel = 'Thiệp cưới';
 
-    protected static ?string $pluralModelLabel = 'Thiệp cưới của tôi';
+    protected static ?int $navigationSort = 5;
 
+    protected static ?string $modelLabel = 'thiệp cưới';
+
+    protected static ?string $pluralModelLabel = 'Thiệp cưới';
+
+    protected static bool $hasTitleCaseModelLabel = false;
+
+    /** Chưa có thiệp cưới thì không chiếm chỗ trên menu; tạo mới ở trang chủ. */
     public static function shouldRegisterNavigation(): bool
     {
-        return static::canAccess();
+        return static::canAccess() && static::getEloquentQuery()->exists();
     }
 
     public static function canAccess(): bool

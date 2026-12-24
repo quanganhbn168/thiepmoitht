@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Customer\Resources\GatheringResource as CustomerGatheringResource;
 use App\Filament\Customer\Resources\GatheringResource\Pages\EditGathering as CustomerEditGathering;
 use App\Filament\Customer\Resources\GatheringResource\Pages\ListGatherings as CustomerListGatherings;
 use App\Filament\Customer\Resources\GatheringResource\Pages\ManageGuests;
@@ -42,24 +43,84 @@ class CustomerGuestPanelTest extends TestCase
         $page = Livewire::test(ManageGuests::class, ['record' => $own->getRouteKey()]);
 
         $this->assertSame([
-            'Khách trong danh sách' => 4,
-            'Đã gửi thiệp' => 0,
-            'Chưa gửi' => 1,
-            'Báo có mặt' => 2,
-            'Tổng số người đến' => 4,
-            'Báo vắng' => 1,
-            'Chưa phản hồi' => 1,
-            'Cần kiểm tra' => 0,
-        ], $page->instance()->getStats());
+            'total' => 4, 'sent' => 0, 'unsent' => 1, 'attending' => 2, 'people' => 4, 'declined' => 1, 'review' => 0,
+        ], $page->instance()->gathering()->guestStats());
+
+        // Số trên từng mục lọc phải khớp số khách mục đó hiện ra.
+        $guests = Livewire::test(GuestsRelationManager::class, ['ownerRecord' => $own, 'pageClass' => ManageGuests::class]);
+        foreach ($guests->instance()->getTabs() as $key => $tab) {
+            $guests->set('activeTab', $key)->assertCountTableRecords((int) $tab->getBadge());
+        }
+    }
+
+    public function test_saving_the_customer_form_keeps_hidden_content_and_the_sent_link(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $gathering = $this->createGathering('cua-khach', $customer);
+        $gathering->update(['content' => ['layout' => ['hero_kicker' => 'Giữ nguyên'], 'dress_code' => 'Cũ']]);
+        $this->actingAs($customer);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+
+        Livewire::test(CustomerEditGathering::class, ['record' => $gathering->getRouteKey()])
+            ->assertFormFieldIsDisabled('slug')
+            ->fillForm(['title' => 'Tên mới', 'slug' => 'duong-dan-khac', 'content.dress_code' => 'Áo trắng'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $gathering->refresh();
+        $this->assertSame('Tên mới', $gathering->title);
+        $this->assertSame('Áo trắng', $gathering->content['dress_code']);
+        $this->assertSame('Giữ nguyên', $gathering->content['layout']['hero_kicker']);
+        $this->assertSame('cua-khach', $gathering->slug);
+        $this->assertSame($customer->id, $gathering->user_id);
+    }
+
+    public function test_menu_goes_straight_to_the_only_invitation(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $this->createGathering('cua-nguoi-khac', User::factory()->create());
+        $this->actingAs($customer);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+        $menu = fn (): array => collect(CustomerGatheringResource::getNavigationItems())->map->getLabel()->all();
+
+        $this->assertSame([], $menu());
+        $only = $this->createGathering('mot', $customer);
+        $this->assertSame(['Khách mời', 'Nội dung thiệp'], $menu());
+        $this->assertSame(
+            ManageGuests::getUrl(['record' => $only], panel: 'customer'),
+            CustomerGatheringResource::getNavigationItems()[0]->getUrl(),
+        );
+        $this->createGathering('hai', $customer);
+        $this->assertSame(['Thiệp của tôi'], $menu());
+
+        foreach (['/tai-khoan/customer-dashboard', '/tai-khoan/gatherings', '/tai-khoan/profile'] as $page) {
+            $this->get($page)->assertOk();
+        }
+    }
+
+    public function test_zalo_button_only_shows_for_a_real_phone_number(): void
+    {
+        $gathering = $this->createGathering('cua-khach', User::factory()->create(['role' => User::ROLE_CUSTOMER]));
+        $this->actingAs($gathering->user);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+        $ok = $gathering->guests()->create(['name' => 'Có số', 'phone' => '+84 987 654 321']);
+
+        $guests = Livewire::test(GuestsRelationManager::class, ['ownerRecord' => $gathering, 'pageClass' => ManageGuests::class])
+            ->assertTableActionHasUrl('zalo', 'https://zalo.me/0987654321', $ok);
+        foreach ([null, '12345'] as $phone) {
+            $guests->assertTableActionHidden('zalo', $gathering->guests()->create(['name' => 'Không số', 'phone' => $phone]));
+        }
     }
 
     public function test_admin_issues_an_account_and_saving_the_open_form_keeps_the_owner(): void
     {
         $gathering = $this->createGathering('thiep-moi', null);
-        $this->actingAs(User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL]));
+        $this->actingAs(User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL])->refresh());
         Filament::setCurrentPanel(Filament::getPanel('admin'));
 
         Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
+            // Tài khoản này mang vai trò khách mặc định của CSDL, nhưng ở trang admin vẫn đổi được đường dẫn.
+            ->assertFormFieldIsEnabled('slug')
             ->callAction('issue_customer_account', [
                 'name' => 'Khách Mới',
                 'email' => 'Khach.Moi@Example.com',

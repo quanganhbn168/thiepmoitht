@@ -75,6 +75,31 @@ class Gathering extends Model implements HasCustomDomain, HasMedia
         return $this->hasMany(GatheringGuestGroup::class);
     }
 
+    /**
+     * Số liệu khách mời, dùng chung cho trang chủ của khách, trang khách mời và các tab lọc.
+     *
+     * @return array{total: int, sent: int, unsent: int, attending: int, people: int, declined: int, review: int}
+     */
+    public function guestStats(): array
+    {
+        $row = $this->guests()->toBase()->selectRaw(<<<'SQL'
+            count(*) as total,
+            sum(case when invited_at is not null then 1 else 0 end) as sent,
+            sum(case when invited_at is null and rsvp_status = 'pending' then 1 else 0 end) as unsent,
+            sum(case when rsvp_status = 'attending' then 1 else 0 end) as attending,
+            sum(case when rsvp_status = 'attending' then guest_count else 0 end) as people,
+            sum(case when rsvp_status = 'declined' then 1 else 0 end) as declined,
+            sum(case when review_note is not null then 1 else 0 end) as review
+            SQL)->first();
+
+        return array_map(intval(...), (array) $row);
+    }
+
+    public function isPublic(): bool
+    {
+        return $this->status === 'published' && $this->is_active;
+    }
+
     public function customDomain(): MorphOne
     {
         return $this->morphOne(CustomDomain::class, 'domainable');

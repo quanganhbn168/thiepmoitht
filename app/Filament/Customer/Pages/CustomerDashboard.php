@@ -15,9 +15,9 @@ class CustomerDashboard extends Page
 
     protected static ?int $navigationSort = -2;
 
-    protected static ?string $navigationLabel = 'Tổng quan';
+    protected static ?string $navigationLabel = 'Trang chủ';
 
-    protected static ?string $title = 'Tài khoản của tôi';
+    protected static ?string $title = 'Thiệp của tôi';
 
     protected static string $view = 'filament.customer.pages.dashboard';
 
@@ -31,31 +31,7 @@ class CustomerDashboard extends Page
      */
     public function getGatherings(): Collection
     {
-        return Gathering::query()
-            ->where('user_id', auth()->id())
-            ->withCount('guests')
-            ->latest()
-            ->get();
-    }
-
-    public function getCreateGatheringUrl(): string
-    {
-        return GatheringResource::getUrl('create', panel: 'customer');
-    }
-
-    public function getGatheringIndexUrl(): string
-    {
-        return GatheringResource::getUrl(panel: 'customer');
-    }
-
-    public function getGatheringEditUrl(Gathering $gathering): string
-    {
-        return GatheringResource::getUrl('edit', ['record' => $gathering], panel: 'customer');
-    }
-
-    public function getGatheringGuestsUrl(Gathering $gathering): string
-    {
-        return GatheringResource::getUrl('guests', ['record' => $gathering], panel: 'customer');
+        return GatheringResource::getEloquentQuery()->latest()->get();
     }
 
     /**
@@ -63,24 +39,16 @@ class CustomerDashboard extends Page
      */
     public function getWeddings(): Collection
     {
-        return Wedding::query()
-            ->where('user_id', auth()->id())
-            ->latest()
-            ->get();
+        return WeddingResource::getEloquentQuery()->latest()->get();
     }
 
-    public function getCreateWeddingUrl(): string
+    public function gatheringUrl(string $page, ?Gathering $gathering = null): string
     {
-        return WeddingResource::getUrl('create', panel: 'customer');
+        return GatheringResource::getUrl($page, $gathering ? ['record' => $gathering] : [], panel: 'customer');
     }
 
-    public function getWeddingIndexUrl(): string
+    public function weddingUrl(string $page, ?Wedding $wedding = null): string
     {
-        return WeddingResource::getUrl(panel: 'customer');
-    }
-
-    public function getWeddingEditUrl(Wedding $wedding): string
-    {
-        return WeddingResource::getUrl('edit', ['record' => $wedding], panel: 'customer');
+        return WeddingResource::getUrl($page, $wedding ? ['record' => $wedding] : [], panel: 'customer');
     }
 }

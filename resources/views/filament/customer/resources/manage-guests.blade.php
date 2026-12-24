@@ -1,29 +1,38 @@
-{{-- Bố cục dùng style inline: CSS dựng sẵn của Filament không có đủ mọi class Tailwind. --}}
 <x-filament-panels::page>
-    @unless ($this->isPublic())
-        <x-filament::section icon="heroicon-o-exclamation-triangle" icon-color="warning">
-            <x-slot name="heading">Thiệp chưa xuất bản</x-slot>
-            Khách bấm vào link lúc này sẽ không mở được. Vào “Sửa nội dung thiệp”, tab “Trạng thái &amp; SEO” để xuất bản trước khi gửi.
+    <style>
+        .khach-moi [data-no-filter] .fi-btn-badge-ctn { display: none; }
+        .khach-moi .fi-ta-header-toolbar .fi-btn { white-space: nowrap; }
+        .khach-moi .fi-ta-text-item-icon { flex-shrink: 0; }
+        .khach-moi .fi-ta-page-checkbox { margin-block: .5rem; }
+        .khach-moi .fi-ta-header, .khach-moi .fi-ta-header-toolbar { padding-block: .75rem; }
+        @media (min-width: 768px) {
+            /* Ô tìm kiếm và nút thêm khách nằm chung một hàng. */
+            .khach-moi .fi-ta-header-ctn { display: flex; flex-direction: row-reverse; align-items: center; }
+            .khach-moi .fi-ta-header-ctn > * { border-top-width: 0 !important; }
+            .khach-moi .fi-ta-header-toolbar { flex: 1; justify-content: flex-start; }
+            .khach-moi .fi-ta-header-toolbar > .ms-auto { margin-inline-start: 0; }
+            .khach-moi .fi-ta-search-field { width: 20rem; }
+        }
+    </style>
+
+    @unless ($this->gathering()->isPublic())
+        <x-filament::section icon="heroicon-o-exclamation-triangle" icon-color="warning" compact>
+            <x-slot name="heading">Thiệp chưa mở, khách bấm link sẽ không xem được</x-slot>
+            Vào “Nội dung thiệp”, mục “Hiển thị &amp; chia sẻ”, chọn “Đã xuất bản” rồi lưu trước khi gửi.
         </x-filament::section>
     @endunless
 
-    <div wire:poll.15s data-guest-stats style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px">
-        @foreach ($this->getStats() as $label => $value)
-            <x-filament::section compact>
-                <div style="font-size:.875rem;opacity:.7">{{ $label }}</div>
-                <div style="font-size:1.75rem;font-weight:700;line-height:1.3">{{ $value }}</div>
-            </x-filament::section>
-        @endforeach
+    <div wire:poll.15s data-guest-stats>
+        <x-filament::section compact>
+            @include('filament.customer.components.guest-progress', ['stats' => $this->gathering()->guestStats()])
+        </x-filament::section>
     </div>
 
-    <x-filament::section compact>
-        <strong>Cách gửi:</strong> bấm “Nhập danh sách nhanh” để dán tên khách, rồi bấm “Copy lời mời” ở từng người và dán vào Zalo. Copy xong khách đó tự chuyển sang “Đã gửi”; copy nhầm thì bấm dấu ba chấm để bỏ đánh dấu. Mỗi người có một link riêng, đừng gửi nhầm link của người khác.
-        <br><strong>Nhóm khách:</strong> bấm hình cái phễu để lọc theo nhóm; tích nhiều khách rồi chọn “Chuyển nhóm” để xếp nhóm một lượt. Dòng có dấu ⚠ là khách nên xem lại tên hoặc thông tin trước khi gửi; ghi chú này khách không nhìn thấy.
-    </x-filament::section>
-
-    @livewire(
-        \App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager::class,
-        ['ownerRecord' => $this->getRecord(), 'pageClass' => static::class],
-        key('guests')
-    )
+    <div class="khach-moi">
+        @livewire(
+            \App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager::class,
+            ['ownerRecord' => $this->getRecord(), 'pageClass' => static::class],
+            key('guests')
+        )
+    </div>
 </x-filament-panels::page>

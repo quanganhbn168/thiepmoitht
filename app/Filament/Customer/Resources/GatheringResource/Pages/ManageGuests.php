@@ -21,8 +21,6 @@ class ManageGuests extends Page
 
     protected static string $view = 'filament.customer.resources.manage-guests';
 
-    protected static ?string $breadcrumb = 'Khách mời';
-
     public function mount(int|string $record): void
     {
         // Truy vấn của resource đã giới hạn theo chủ thiệp nên thiệp của người khác sẽ là 404.
@@ -31,7 +29,20 @@ class ManageGuests extends Page
 
     public function getTitle(): string|Htmlable
     {
-        return 'Khách mời: '.$this->gathering()->title;
+        return 'Khách mời';
+    }
+
+    public function getSubheading(): string|Htmlable|null
+    {
+        return implode(' · ', array_filter([
+            $this->gathering()->title,
+            $this->gathering()->event_time?->format('H:i d/m/Y'),
+        ]));
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
     }
 
     #[On('guests-updated')]
@@ -40,49 +51,29 @@ class ManageGuests extends Page
         // Chỉ cần nhận sự kiện là trang tự vẽ lại với số mới.
     }
 
-    /**
-     * @return array<string, int>
-     */
-    public function getStats(): array
-    {
-        $guests = $this->gathering()->guests()->get(['rsvp_status', 'guest_count']);
-        $attending = $guests->where('rsvp_status', 'attending');
-
-        return [
-            'Khách trong danh sách' => $guests->count(),
-            'Đã gửi thiệp' => $this->gathering()->guests()->whereNotNull('invited_at')->count(),
-            'Chưa gửi' => $this->gathering()->guests()->awaitingInvitation()->count(),
-            'Báo có mặt' => $attending->count(),
-            'Tổng số người đến' => (int) $attending->sum('guest_count'),
-            'Báo vắng' => $guests->where('rsvp_status', 'declined')->count(),
-            'Chưa phản hồi' => $guests->whereNotIn('rsvp_status', ['attending', 'declined'])->count(),
-            'Cần kiểm tra' => $this->gathering()->guests()->whereNotNull('review_note')->count(),
-        ];
-    }
-
-    public function isPublic(): bool
-    {
-        return $this->gathering()->status === 'published' && $this->gathering()->is_active;
-    }
-
     protected function getHeaderActions(): array
     {
         return [
             Action::make('open')
                 ->label('Xem thiệp')
                 ->icon('heroicon-o-arrow-top-right-on-square')
+                ->color('gray')
                 ->url(fn (): string => $this->gathering()->publicUrl())
                 ->openUrlInNewTab()
-                ->visible(fn (): bool => $this->isPublic()),
-            Action::make('edit')
-                ->label('Sửa nội dung thiệp')
-                ->icon('heroicon-o-pencil-square')
+                ->visible(fn (): bool => $this->gathering()->isPublic()),
+            Action::make('guide')
+                ->label('Hướng dẫn')
+                ->icon('heroicon-o-question-mark-circle')
                 ->color('gray')
-                ->url(fn (): string => GatheringResource::getUrl('edit', ['record' => $this->gathering()], panel: 'customer')),
+                ->modalHeading('Cách gửi thiệp')
+                ->modalWidth('lg')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Đã hiểu')
+                ->modalContent(fn () => view('filament.customer.components.guest-guide')),
         ];
     }
 
-    private function gathering(): Gathering
+    public function gathering(): Gathering
     {
         /** @var Gathering $record */
         $record = $this->getRecord();

@@ -60,16 +60,16 @@ class InvitedGuestTest extends TestCase
     {
         $sent = $this->gathering->guests()->create(['name' => 'Đã', 'rsvp_status' => 'pending', 'invited_at' => now()]);
         $unsent = $this->gathering->guests()->create(['name' => 'Chưa', 'rsvp_status' => 'pending']);
-        $self = $this->gathering->guests()->create(['name' => 'Tự', 'rsvp_status' => 'attending']);
+        $self = $this->gathering->guests()->create(['name' => 'Tự', 'rsvp_status' => 'attending'])->refresh();
 
         $this->guests()
             ->assertTableColumnStateSet('invited_state', 'Đã gửi', $sent)
             ->assertTableColumnStateSet('invited_state', 'Chưa gửi', $unsent)
-            ->assertTableColumnStateSet('invited_state', 'Tự xác nhận', $self)
-            ->filterTable('invited', 'unsent')
+            ->assertTableColumnStateSet('invited_state', 'Sẽ đến · 1 người', $self)
+            ->set('activeTab', 'unsent')
             ->assertCanSeeTableRecords([$unsent])
             ->assertCanNotSeeTableRecords([$sent, $self])
-            ->filterTable('invited', 'sent')
+            ->set('activeTab', 'sent')
             ->assertCanSeeTableRecords([$sent])
             ->assertCanNotSeeTableRecords([$unsent, $self]);
 
@@ -82,9 +82,9 @@ class InvitedGuestTest extends TestCase
     /** @return list<int> */
     private function totals(): array
     {
-        $stats = Livewire::test(ManageGuests::class, ['record' => $this->gathering->getRouteKey()])->instance()->getStats();
+        $stats = $this->gathering->guestStats();
 
-        return [$stats['Khách trong danh sách'], $stats['Đã gửi thiệp'], $stats['Chưa gửi']];
+        return [$stats['total'], $stats['sent'], $stats['unsent']];
     }
 
     private function guests(): Testable

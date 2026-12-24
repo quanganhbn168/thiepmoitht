@@ -54,24 +54,29 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
 
     // Chuyển trang kiểu SPA: không tải lại cả trang nên biến đặt trên window vẫn còn.
     await customer.evaluate(() => { window.spaMarker = true; });
-    await customer.getByRole('link', { name: 'Khách mời', exact: true }).click();
+    await customer.getByRole('link', { name: 'Gửi thiệp cho khách' }).click();
     await customer.waitForURL(/\/khach-moi$/);
-    await expect(customer.getByRole('button', { name: 'Nhập danh sách nhanh' })).toBeVisible();
+    await expect(customer.getByRole('button', { name: 'Thêm khách', exact: true })).toBeVisible();
     expect(await customer.evaluate(() => window.spaMarker)).toBe(true);
     // Các bài test khác dùng chung CSDL có thể đã thêm khách, nên đếm phần tăng thêm.
-    const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Khách trong danh sách\s*(\d+)/)[1]);
+    const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Đã gửi thiệp\s*\d+\/(\d+)/)[1]);
     const total = (await invited()) + 2;
-    await customer.getByRole('button', { name: 'Nhập danh sách nhanh' }).click();
+    await customer.getByRole('button', { name: 'Thêm khách', exact: true }).click();
     await customer.getByLabel('Danh sách khách mời').fill("Nguyễn Văn An\nTrần O'Neil \"Bình\"");
-    await customer.getByRole('button', { name: 'Tạo danh sách khách mời' }).click();
+    await customer.getByRole('button', { name: 'Thêm vào danh sách' }).click();
 
-    const row = customer.locator('tr', { hasText: "Trần O'Neil" });
+    const more = async (name) => {
+        await customer.locator('.fi-ta-header').getByRole('button', { name: 'Việc khác' }).click();
+        await customer.locator('.fi-ta-header').getByRole('button', { name, exact: true }).click();
+    };
+    const row = customer.locator('.fi-ta-record', { hasText: "Trần O'Neil" });
     await row.getByRole('button', { name: 'Copy lời mời' }).click();
     await expect(customer.locator('.fi-no-notification', { hasText: 'Đã chép lời mời' })).toBeVisible();
     // Copy xong: khách chuyển sang "Đã gửi" và ô đếm tự cập nhật, không cần tải lại trang (nhanh hơn nhịp tự làm mới 15 giây).
     await expect(row.getByText('Đã gửi', { exact: true })).toBeVisible();
-    await expect(customer.locator('[data-guest-stats]')).toContainText(/Đã gửi thiệp\s*1\s/, { timeout: 4000 });
-    await expect(customer.locator('tr', { hasText: 'Nguyễn Văn An' }).getByText('Chưa gửi', { exact: true })).toBeVisible();
+    await expect(customer.locator('[data-guest-stats]')).toContainText(new RegExp(`Đã gửi thiệp\\s*1/${total}\\s`), { timeout: 4000 });
+    await expect(customer.locator('.fi-tabs-item', { hasText: 'Đã gửi' })).toContainText(/Đã gửi\s*1\s*$/);
+    await expect(customer.locator('.fi-ta-record', { hasText: 'Nguyễn Văn An' }).getByText('Chưa gửi', { exact: true })).toBeVisible();
     // Windows trả clipboard với xuống dòng \r\n.
     const copied = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
     const guestUrl = copied.split('Thiệp mời riêng: ')[1];
@@ -86,7 +91,7 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     expect(await invited()).toBe(total);
 
     // Nhóm khách: tạo nhóm, tích khách rồi chuyển nhóm, lọc theo nhóm.
-    await customer.getByRole('button', { name: 'Quản lý nhóm' }).click();
+    await more('Quản lý nhóm');
     const groupsModal = customer.locator('.fi-modal-window', { hasText: 'Nhóm khách' });
     await groupsModal.getByRole('button', { name: 'Thêm nhóm' }).click();
     await groupsModal.getByLabel('Tên nhóm').fill('BNI');
@@ -99,9 +104,9 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await moveModal.getByLabel('Nhóm khách').selectOption({ label: 'BNI' });
     await moveModal.getByRole('button', { name: 'Chuyển', exact: true }).click();
     await expect(row.getByText('BNI', { exact: true })).toBeVisible();
-    await customer.locator('.fi-ta-filters-dropdown button').first().click();
+    await customer.getByRole('button', { name: 'Lọc nhóm' }).click();
     await customer.locator('.fi-ta-filters').getByLabel('Nhóm khách').selectOption({ label: 'BNI (1)' });
-    await expect(customer.locator('tr', { hasText: 'Nguyễn Văn An' })).toBeHidden();
+    await expect(customer.locator('.fi-ta-record', { hasText: 'Nguyễn Văn An' })).toBeHidden();
     await expect(row).toBeVisible();
     await snap(customer, 'customer-guests');
 
@@ -115,8 +120,10 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     });
     const mobile = await mobileContext.newPage();
     await mobile.goto(customer.url());
-    const mobileCopy = mobile.locator('tr', { hasText: "Trần O'Neil" }).getByRole('button', { name: 'Copy lời mời' });
+    const mobileCopy = mobile.locator('.fi-ta-record', { hasText: "Trần O'Neil" }).getByRole('button', { name: 'Copy lời mời' });
     await expect(mobileCopy).toBeVisible();
+    // Vào trang là thấy ngay khách đầu tiên, không phải cuộn qua thống kê và hướng dẫn.
+    await expect(mobile.locator('.fi-ta-record').first()).toBeInViewport();
     // Menu phải đóng sẵn ngay lần vào đầu tiên, nếu không nó che kín trang.
     await expect(mobile.locator('.fi-sidebar-close-overlay')).toBeHidden();
     await expect(mobile.locator('.fi-sidebar')).not.toBeInViewport();
@@ -130,13 +137,13 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
 
     const [download] = await Promise.all([
         customer.waitForEvent('download'),
-        customer.getByRole('button', { name: 'Xuất Excel' }).click(),
+        more('Xuất Excel'),
     ]);
     expect(download.suggestedFilename()).toBe('khach-moi-toan-nam-15-nam.xlsx');
 
     // Google Sheets: chép cả bảng rồi mở bảng tính mới (chặn mạng thật, chỉ kiểm đúng địa chỉ được mở).
     await context.route('https://docs.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'sheets' }));
-    await customer.getByRole('button', { name: 'Google Sheets', exact: true }).click();
+    await more('Google Sheets');
     const sheetsButton = customer.getByRole('button', { name: `Copy ${total} khách và mở Google Sheets` });
     await expect(sheetsButton).toBeVisible();
     await snap(customer, 'google-sheets-modal');

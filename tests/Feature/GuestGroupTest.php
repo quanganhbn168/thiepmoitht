@@ -88,7 +88,7 @@ class GuestGroupTest extends TestCase
         $plain = $this->gathering->guests()->create(['name' => 'Bình']);
 
         $this->guests()
-            ->filterTable('needs_review', true)
+            ->set('activeTab', 'review')
             ->assertCanSeeTableRecords([$flagged])->assertCanNotSeeTableRecords([$plain]);
         $this->assertSame(1, $this->needsReview());
 
@@ -104,7 +104,7 @@ class GuestGroupTest extends TestCase
 
     private function needsReview(): int
     {
-        return Livewire::test(ManageGuests::class, ['record' => $this->gathering->getRouteKey()])->instance()->getStats()['Cần kiểm tra'];
+        return $this->gathering->guestStats()['review'];
     }
 
     private function guests(): Testable

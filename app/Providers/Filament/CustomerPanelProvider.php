@@ -30,10 +30,15 @@ class CustomerPanelProvider extends PanelProvider
             ->id('customer')
             ->path('tai-khoan')
             ->spa()
+            ->topNavigation()
+            // Các trang này tự viết màu cho nền sáng.
+            ->darkMode(false)
+            ->maxContentWidth('6xl')
             ->login(Login::class)
             ->registration(Register::class)
             ->passwordReset()
-            ->profile(EditProfile::class)
+            // Giữ thanh menu trên trang hồ sơ để khách quay lại được.
+            ->profile(EditProfile::class, isSimple: false)
             ->homeUrl(fn (): string => CustomerDashboard::getUrl(panel: 'customer'))
             ->brandName('Thiệp Mời')
             ->favicon(asset('images/favicon.png'))
