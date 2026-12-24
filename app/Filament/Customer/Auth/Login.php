@@ -7,6 +7,7 @@ use Filament\Forms\Components\Component;
 use Filament\Forms\Components\TextInput;
 use Filament\Pages\Auth\Login as BaseLogin;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class Login extends BaseLogin
 {
@@ -35,5 +36,13 @@ class Login extends BaseLogin
                 : VietnamesePhoneNumber::normalize($login),
             'password' => $data['password'],
         ];
+    }
+
+    /** Ô đăng nhập ở đây tên là "login"; bản gốc gắn lỗi vào "email" nên khách không thấy báo gì. */
+    protected function throwFailureValidationException(): never
+    {
+        throw ValidationException::withMessages([
+            'data.login' => __('filament-panels::pages/auth/login.messages.failed'),
+        ]);
     }
 }
