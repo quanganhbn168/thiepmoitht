@@ -135,6 +135,22 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     await mobileContext.close();
 
+    // Màn hình thấp: bảng chưa hiện ra mà đã bấm lọc thì bảng vẫn phải chạy, không lỗi JS.
+    const low = await context.newPage();
+    const lowErrors = [];
+    low.on('pageerror', (error) => lowErrors.push(error.message));
+    await low.setViewportSize({ width: 1440, height: 110 });
+    await low.goto(customer.url().split('?')[0]);
+    const unsentTab = low.locator('.fi-tabs-item', { hasText: 'Chưa gửi' });
+    await low.waitForLoadState('networkidle');
+    await unsentTab.dispatchEvent('click');
+    await expect(low.locator('.fi-ta-record', { hasText: "Trần O'Neil" })).toHaveCount(0);
+    await low.setViewportSize({ width: 1440, height: 900 });
+    await low.locator('.fi-ta-record').first().getByRole('checkbox').check();
+    await expect(low.getByRole('button', { name: 'Chuyển nhóm' })).toBeVisible();
+    expect(lowErrors).toEqual([]);
+    await low.close();
+
     const [download] = await Promise.all([
         customer.waitForEvent('download'),
         more('Xuất Excel'),
