@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources;
 
+use App\Filament\Customer\Concerns\LimitsCreation;
 use App\Filament\Customer\Concerns\PreventsDeletion;
 use App\Filament\Customer\Resources\GatheringResource\Pages;
 use App\Filament\Resources\GatheringResource as BaseGatheringResource;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class GatheringResource extends BaseGatheringResource
 {
+    use LimitsCreation;
     use PreventsDeletion;
 
     protected static ?string $navigationGroup = null;

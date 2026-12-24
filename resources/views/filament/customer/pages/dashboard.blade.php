@@ -47,6 +47,7 @@
         </x-filament::section>
     @endforeach
 
+    {{-- Hết lượt vẫn để nút: bấm vào sẽ báo đã tới giới hạn và cách liên hệ. --}}
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;font-size:.875rem">
         <span style="color:#6b7280">{{ $gatherings->isEmpty() && $weddings->isEmpty() ? 'Chưa có thiệp nào. Bắt đầu tạo:' : 'Tạo thêm thiệp:' }}</span>
         <x-filament::link :href="$this->gatheringUrl('create')" icon="heroicon-o-plus">Thiệp sự kiện</x-filament::link>

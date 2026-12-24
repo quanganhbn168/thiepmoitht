@@ -6,6 +6,7 @@ use App\Filament\Resources\WeddingResource\Pages;
 use App\Models\Template;
 use App\Models\Wedding;
 use App\Support\VietQrBanks;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
@@ -86,7 +87,9 @@ class WeddingResource extends Resource
                                     ->where('view_path', 'templates.wedding-modern')
                                     ->value('id'))
                                 ->searchable()
-                                ->preload(),
+                                ->preload()
+                                // Khách không xem hay đổi được kho mẫu của thiệp đã giao.
+                                ->hidden(fn (string $operation): bool => $operation === 'edit' && Filament::getCurrentPanel()?->getId() === 'customer'),
                             Select::make('user_id')
                                 ->relationship('user', 'name')
                                 ->label('Khách hàng sở hữu')

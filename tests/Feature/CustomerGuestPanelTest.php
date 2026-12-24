@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Customer\Resources\GatheringResource as CustomerGatheringResource;
+use App\Filament\Customer\Resources\GatheringResource\Pages\CreateGathering as CustomerCreateGathering;
 use App\Filament\Customer\Resources\GatheringResource\Pages\EditGathering as CustomerEditGathering;
 use App\Filament\Customer\Resources\GatheringResource\Pages\ListGatherings as CustomerListGatherings;
 use App\Filament\Customer\Resources\GatheringResource\Pages\ManageGuests;
@@ -11,7 +12,9 @@ use App\Filament\Customer\Resources\WeddingResource\Pages\ListWeddings as Custom
 use App\Filament\Resources\GatheringResource\Pages\EditGathering;
 use App\Filament\Resources\GatheringResource\Pages\ListGatherings;
 use App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager;
+use App\Filament\Resources\TemplateResource;
 use App\Models\Gathering;
+use App\Models\Template;
 use App\Models\User;
 use App\Models\Wedding;
 use Filament\Facades\Filament;
@@ -98,6 +101,48 @@ class CustomerGuestPanelTest extends TestCase
         }
     }
 
+    public function test_customer_with_an_invitation_cannot_create_more_or_see_the_templates(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $this->actingAs($customer);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+        $template = Template::query()->create(['name' => 'Mẫu bí mật', 'type' => TemplateResource::TYPE_GATHERING, 'view_path' => 'templates.gathering-cheers', 'is_active' => true]);
+        $create = ['/tai-khoan/gatherings/create', '/tai-khoan/weddings/create'];
+
+        // Tài khoản tự đăng ký, chưa có thiệp nào, vẫn tạo được thiệp đầu tiên.
+        foreach ($create as $url) {
+            $this->get($url)->assertOk();
+            $this->get('/tai-khoan/customer-dashboard')->assertSee($url);
+        }
+
+        // Trang tạo mở sẵn từ trước khi được giao thiệp cũng không lưu được.
+        $opened = Livewire::test(CustomerCreateGathering::class)->fillForm(['title' => 'Tạo lậu']);
+        $gathering = $this->createGathering('duoc-giao', $customer);
+        $opened->call('create')->assertForbidden();
+        $this->assertSame(1, $customer->gatherings()->count());
+        $gathering->update(['template_id' => $template->id]);
+        foreach ($create as $url) {
+            // Nút vẫn còn để khách biết có dịch vụ; bấm vào thì về trang chủ kèm lời báo.
+            $this->get('/tai-khoan/customer-dashboard')->assertOk()->assertSee($url);
+            $this->get($url)->assertRedirect(url('/tai-khoan/customer-dashboard'))->assertDontSee('Mẫu bí mật');
+            $this->assertSame('Tài khoản của quý khách đã tới giới hạn tạo thiệp', session('filament.notifications.0.title'));
+            session()->forget('filament.notifications');
+        }
+        $this->get('/tai-khoan/gatherings')->assertOk()->assertDontSee($create[0]);
+        $this->get('/tai-khoan/weddings')->assertOk()->assertDontSee($create[1]);
+
+        $this->get("/tai-khoan/gatherings/{$gathering->id}/edit")->assertOk()->assertDontSee('Mẫu bí mật')->assertDontSee('Mẫu giao diện');
+        Livewire::test(CustomerEditGathering::class, ['record' => $gathering->getRouteKey()])
+            ->assertFormFieldIsHidden('template_id')
+            ->set('data.template_id', null)
+            ->call('save')
+            ->assertHasNoFormErrors();
+        $this->assertSame($template->id, $gathering->refresh()->template_id);
+
+        $wedding = Wedding::query()->create(['slug' => 'thiep-cuoi', 'groom_name' => 'A', 'bride_name' => 'B', 'user_id' => $customer->id]);
+        Livewire::test(CustomerEditWedding::class, ['record' => $wedding->getRouteKey()])->assertFormFieldIsHidden('template_id');
+    }
+
     public function test_zalo_button_only_shows_for_a_real_phone_number(): void
     {
         $gathering = $this->createGathering('cua-khach', User::factory()->create(['role' => User::ROLE_CUSTOMER]));
@@ -121,6 +166,7 @@ class CustomerGuestPanelTest extends TestCase
         Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])
             // Tài khoản này mang vai trò khách mặc định của CSDL, nhưng ở trang admin vẫn đổi được đường dẫn.
             ->assertFormFieldIsEnabled('slug')
+            ->assertFormFieldIsVisible('template_id')
             ->callAction('issue_customer_account', [
                 'name' => 'Khách Mới',
                 'email' => 'Khach.Moi@Example.com',

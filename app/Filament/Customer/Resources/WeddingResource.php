@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources;
 
+use App\Filament\Customer\Concerns\LimitsCreation;
 use App\Filament\Customer\Concerns\PreventsDeletion;
 use App\Filament\Customer\Resources\WeddingResource\Pages;
 use App\Filament\Resources\WeddingResource as BaseWeddingResource;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class WeddingResource extends BaseWeddingResource
 {
+    use LimitsCreation;
     use PreventsDeletion;
 
     protected static ?string $navigationGroup = null;

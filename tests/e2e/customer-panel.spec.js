@@ -52,6 +52,18 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await expect(customer.getByText(TITLE)).toBeVisible();
     await snap(customer, 'customer-dashboard');
 
+    // Đã được giao thiệp: bấm tạo thêm thì ở lại trang chủ và thấy lời báo giới hạn, không thấy kho mẫu.
+    for (const name of ['Thiệp sự kiện', 'Thiệp cưới']) {
+        await customer.getByRole('link', { name, exact: true }).click();
+        const limit = customer.locator('.fi-no-notification', { hasText: 'đã tới giới hạn tạo thiệp' });
+        await expect(limit).toBeVisible();
+        await expect(customer).toHaveURL(/\/customer-dashboard$/);
+        await expect(limit.getByRole('link', { name: 'Nhắn Zalo' })).toHaveAttribute('href', 'https://zalo.me/0375433678');
+        await snap(customer, 'customer-limit');
+        await customer.reload();
+        await expect(limit).toBeHidden();
+    }
+
     // Chuyển trang kiểu SPA: không tải lại cả trang nên biến đặt trên window vẫn còn.
     await customer.evaluate(() => { window.spaMarker = true; });
     await customer.getByRole('link', { name: 'Gửi thiệp cho khách' }).click();

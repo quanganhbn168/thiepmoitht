@@ -118,6 +118,8 @@ class GatheringResource extends Resource
                                 ->searchable()
                                 ->preload()
                                 ->live()
+                                // Khách không xem hay đổi được kho mẫu của thiệp đã giao.
+                                ->hidden(fn (string $operation): bool => $operation === 'edit' && static::isCustomer())
                                 ->helperText(fn (): ?string => static::isCustomer() ? null : 'Chưa có mẫu nào trong Kho giao diện thì hệ thống vẫn dùng mẫu “Kèo thân tình” mặc định.'),
 
                             Select::make('user_id')
