@@ -21,6 +21,7 @@ class GatheringGuestExport
     private const COLUMNS = [
         'STT' => 6,
         'Khách mời' => 30,
+        'Nhóm' => 18,
         'Đơn vị / Công ty' => 32,
         'Số điện thoại' => 16,
         'Link mời riêng' => 60,
@@ -28,6 +29,7 @@ class GatheringGuestExport
         'Số người' => 10,
         'Lời nhắn / lời chúc' => 45,
         'Phản hồi lúc' => 18,
+        'Cần kiểm tra' => 45,
     ];
 
     public static function download(Gathering $gathering): StreamedResponse
@@ -92,10 +94,11 @@ class GatheringGuestExport
      */
     private static function rows(Gathering $gathering): array
     {
-        return $gathering->guests()->orderBy('id')->get()->values()
+        return $gathering->guests()->with('group')->orderBy('id')->get()->values()
             ->map(fn (GatheringGuest $guest, int $index): array => [
                 $index + 1,
                 (string) $guest->name,
+                (string) $guest->group?->name,
                 (string) $guest->organization,
                 (string) $guest->phone,
                 $gathering->publicUrl($guest),
@@ -107,6 +110,7 @@ class GatheringGuestExport
                 (int) $guest->guest_count,
                 (string) $guest->note,
                 (string) $guest->responded_at?->format('H:i d/m/Y'),
+                (string) $guest->review_note,
             ])
             ->all();
     }

@@ -70,6 +70,11 @@ class Gathering extends Model implements HasCustomDomain, HasMedia
         return $this->hasMany(GatheringGuest::class);
     }
 
+    public function guestGroups(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(GatheringGuestGroup::class);
+    }
+
     public function customDomain(): MorphOne
     {
         return $this->morphOne(CustomDomain::class, 'domainable');

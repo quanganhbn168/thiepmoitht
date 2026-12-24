@@ -4,13 +4,19 @@ namespace App\Filament\Resources\GatheringResource\RelationManagers;
 
 use App\Filament\Resources\GatheringResource;
 use App\Models\GatheringGuest;
+use App\Models\GatheringGuestGroup;
 use App\Support\GatheringGuestExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
@@ -18,12 +24,17 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\ActionsPosition;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Rules\Unique;
 
 class GuestsRelationManager extends RelationManager
@@ -62,6 +73,7 @@ class GuestsRelationManager extends RelationManager
             TextInput::make('organization')
                 ->label('Đơn vị / Công ty')
                 ->maxLength(255),
+            $this->groupSelect(),
             TextInput::make('guest_count')
                 ->label('Số người tham dự')
                 ->numeric()
@@ -73,7 +85,62 @@ class GuestsRelationManager extends RelationManager
                 ->placeholder('VD: Cả nhóm mong chờ màn karaoke của ông đấy!')
                 ->rows(3)
                 ->columnSpanFull(),
+            TextInput::make('review_note')
+                ->label('Cần kiểm tra (nội bộ)')
+                ->helperText('Khách không nhìn thấy ghi chú này. Xem xong thì xoá trống.')
+                ->maxLength(500)
+                ->columnSpanFull(),
         ])->columns(2);
+    }
+
+    /**
+     * Ô chọn nhóm, có nút tạo nhóm mới ngay tại chỗ. Chỉ nhận nhóm của thiệp đang mở.
+     */
+    private function groupSelect(): Select
+    {
+        return Select::make('guest_group_id')
+            ->label('Nhóm khách')
+            ->placeholder('Chưa phân nhóm')
+            ->options(fn (): array => $this->getOwnerRecord()->guestGroups()->orderBy('name')->pluck('name', 'id')->all())
+            ->rule(fn (): Exists => Rule::exists('gathering_guest_groups', 'id')->where('gathering_id', $this->getOwnerRecord()->getKey()))
+            ->createOptionForm([
+                TextInput::make('name')->label('Tên nhóm mới')->required()->maxLength(100),
+            ])
+            ->createOptionUsing(fn (array $data): int => $this->getOwnerRecord()->guestGroups()
+                ->firstOrCreate(['name' => Str::squish($data['name'])])->getKey());
+    }
+
+    /**
+     * @return array<int|string, string>
+     */
+    private function groupFilterOptions(): array
+    {
+        return $this->getOwnerRecord()->guestGroups()->withCount('guests')->orderBy('name')->get()
+            ->mapWithKeys(fn (GatheringGuestGroup $group): array => [$group->id => $group->name.' ('.$group->guests_count.')'])
+            ->all() + ['none' => 'Chưa phân nhóm'];
+    }
+
+    /**
+     * Lưu cửa sổ "Quản lý nhóm": đổi tên, thêm nhóm, xoá những nhóm đã hiện ra mà bị gỡ khỏi danh sách.
+     *
+     * @param  array{groups?: array<array{id?: int|string|null, name: string}>, shown_ids?: array<int>}  $data
+     */
+    private function saveGroups(array $data): void
+    {
+        $rows = collect($data['groups'] ?? []);
+        $removed = array_diff($data['shown_ids'] ?? [], $rows->pluck('id')->filter()->all());
+
+        DB::transaction(function () use ($rows, $removed): void {
+            $this->getOwnerRecord()->guestGroups()->whereKey($removed)->delete();
+
+            foreach ($rows as $row) {
+                $name = ['name' => Str::squish($row['name'])];
+
+                filled($row['id'] ?? null)
+                    ? $this->getOwnerRecord()->guestGroups()->whereKey($row['id'])->update($name)
+                    : $this->getOwnerRecord()->guestGroups()->create($name);
+            }
+        });
     }
 
     /**
@@ -91,7 +158,14 @@ class GuestsRelationManager extends RelationManager
         return $table
             ->recordTitleAttribute('name')
             ->columns([
-                TextColumn::make('name')->label('Khách mời')->searchable()->weight('bold'),
+                TextColumn::make('name')
+                    ->label('Khách mời')
+                    ->searchable(['name', 'review_note'])
+                    ->weight('bold')
+                    ->wrap()
+                    ->description(fn (GatheringGuest $record): ?string => filled($record->review_note) ? '⚠ '.$record->review_note : null)
+                    ->extraAttributes(['style' => 'min-width:170px']),
+                TextColumn::make('group.name')->label('Nhóm')->badge()->color('gray')->placeholder('Chưa phân nhóm')->toggleable(),
                 TextColumn::make('code')->label('Mã link')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('invited_state')
                     ->label('Gửi thiệp')
@@ -124,6 +198,21 @@ class GuestsRelationManager extends RelationManager
                     ->openUrlInNewTab(),
             ])
             ->filters([
+                SelectFilter::make('group')
+                    ->label('Nhóm khách')
+                    ->placeholder('Tất cả')
+                    ->options($this->groupFilterOptions(...))
+                    // Filament chốt danh sách trước khi chạy thao tác; tính lại lúc vẽ để nhóm vừa tạo hiện ra ngay.
+                    ->modifyFormFieldUsing(fn (Select $field): Select => $field->options($this->groupFilterOptions(...)))
+                    ->query(fn (Builder $query, array $data): Builder => match (true) {
+                        blank($data['value'] ?? null) => $query,
+                        $data['value'] === 'none' => $query->whereNull('guest_group_id'),
+                        default => $query->where('guest_group_id', $data['value']),
+                    }),
+                Filter::make('needs_review')
+                    ->label('Chỉ hiện khách cần kiểm tra')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('review_note')),
                 SelectFilter::make('invited')
                     ->label('Gửi thiệp')
                     ->placeholder('Tất cả')
@@ -149,6 +238,7 @@ class GuestsRelationManager extends RelationManager
                             ->rows(18)
                             ->required()
                             ->helperText('Có thể paste trực tiếp từ Excel hoặc Zalo. Dòng trống sẽ được bỏ qua.'),
+                        $this->groupSelect(),
                         Checkbox::make('allow_duplicates')
                             ->label('Vẫn thêm tên trùng')
                             ->helperText('Bình thường tên đã có sẽ được bỏ qua. Tích ô này khi có hai người trùng tên thật.'),
@@ -192,6 +282,7 @@ class GuestsRelationManager extends RelationManager
                         $this->getOwnerRecord()->guests()->createMany(
                             $names->map(fn (string $name): array => [
                                 'name' => $name,
+                                'guest_group_id' => $data['guest_group_id'] ?? null,
                                 'rsvp_status' => 'pending',
                             ])->values()->all()
                         );
@@ -218,6 +309,45 @@ class GuestsRelationManager extends RelationManager
                             ->warning()
                             ->persistent()
                             ->send();
+                    }),
+
+                Action::make('manage_groups')
+                    ->label('Quản lý nhóm')
+                    ->icon('heroicon-o-rectangle-stack')
+                    ->color('gray')
+                    ->modalHeading('Nhóm khách')
+                    ->modalDescription('Xoá nhóm không xoá khách: khách trong nhóm đó chuyển thành chưa phân nhóm.')
+                    ->modalSubmitActionLabel('Lưu nhóm')
+                    ->modalWidth('lg')
+                    ->fillForm(function (): array {
+                        $groups = $this->getOwnerRecord()->guestGroups()->withCount('guests')->orderBy('name')->get();
+
+                        return [
+                            'groups' => $groups->map->only(['id', 'name', 'guests_count'])->all(),
+                            'shown_ids' => $groups->modelKeys(),
+                        ];
+                    })
+                    ->form([
+                        Hidden::make('shown_ids'),
+                        Repeater::make('groups')
+                            ->hiddenLabel()
+                            ->schema([
+                                Hidden::make('id'),
+                                Hidden::make('guests_count'),
+                                TextInput::make('name')
+                                    ->label('Tên nhóm')
+                                    ->suffix(fn (Get $get): string => (int) $get('guests_count').' khách')
+                                    ->required()
+                                    ->maxLength(100)
+                                    ->distinct(),
+                            ])
+                            ->defaultItems(0)
+                            ->reorderable(false)
+                            ->addActionLabel('Thêm nhóm'),
+                    ])
+                    ->action(function (array $data): void {
+                        $this->saveGroups($data);
+                        Notification::make()->title('Đã lưu nhóm khách')->success()->send();
                     }),
 
                 Action::make('export_guests')
@@ -261,6 +391,15 @@ class GuestsRelationManager extends RelationManager
                             $record->update(['invited_at' => $record->invited_at ? null : now()]);
                             $this->dispatch('guests-updated');
                         }),
+                    Action::make('mark_reviewed')
+                        ->label('Đã kiểm tra xong')
+                        ->icon('heroicon-o-shield-check')
+                        ->color('gray')
+                        ->visible(fn (GatheringGuest $record): bool => filled($record->review_note))
+                        ->action(function (GatheringGuest $record): void {
+                            $record->update(['review_note' => null]);
+                            $this->dispatch('guests-updated');
+                        }),
                     Action::make('download_guest_qr')
                         ->label('Tải QR riêng')
                         ->icon('heroicon-o-qr-code')
@@ -275,6 +414,21 @@ class GuestsRelationManager extends RelationManager
                     DeleteAction::make(),
                 ]),
             ], position: ActionsPosition::BeforeColumns)
-            ->defaultSort('created_at', 'desc');
+            ->bulkActions([
+                BulkAction::make('assign_group')
+                    ->label('Chuyển nhóm')
+                    ->icon('heroicon-o-rectangle-stack')
+                    ->modalWidth('md')
+                    ->modalSubmitActionLabel('Chuyển')
+                    ->form([$this->groupSelect()->helperText('Để trống là bỏ khách khỏi nhóm.')])
+                    ->action(function (Collection $records, array $data): void {
+                        $this->getOwnerRecord()->guests()->whereKey($records->modelKeys())
+                            ->update(['guest_group_id' => $data['guest_group_id'] ?? null]);
+                        Notification::make()->title('Đã chuyển nhóm '.$records->count().' khách')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+            ])
+            // Không xếp theo created_at: khách nhập cùng lúc trùng giờ, sang trang sẽ lặp hoặc sót người.
+            ->defaultSort('id', 'desc');
     }
 }

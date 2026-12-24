@@ -49,6 +49,7 @@ class CustomerGuestPanelTest extends TestCase
             'Tổng số người đến' => 4,
             'Báo vắng' => 1,
             'Chưa phản hồi' => 1,
+            'Cần kiểm tra' => 0,
         ], $page->instance()->getStats());
     }
 

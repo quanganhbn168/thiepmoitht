@@ -38,6 +38,11 @@ class GatheringGuest extends Model
         return $this->belongsTo(Gathering::class);
     }
 
+    public function group(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(GatheringGuestGroup::class, 'guest_group_id');
+    }
+
     protected static function booted(): void
     {
         static::saving(function (GatheringGuest $guest): void {

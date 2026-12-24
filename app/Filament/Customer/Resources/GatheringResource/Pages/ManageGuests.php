@@ -56,6 +56,7 @@ class ManageGuests extends Page
             'Tổng số người đến' => (int) $attending->sum('guest_count'),
             'Báo vắng' => $guests->where('rsvp_status', 'declined')->count(),
             'Chưa phản hồi' => $guests->whereNotIn('rsvp_status', ['attending', 'declined'])->count(),
+            'Cần kiểm tra' => $this->gathering()->guests()->whereNotNull('review_note')->count(),
         ];
     }
 

@@ -28,6 +28,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->spa()
             ->login()
             ->homeUrl(fn (): string => Dashboard::getUrl())
             ->favicon(asset('images/favicon.png'))

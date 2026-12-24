@@ -29,6 +29,7 @@ class CustomerPanelProvider extends PanelProvider
         return $panel
             ->id('customer')
             ->path('tai-khoan')
+            ->spa()
             ->login(Login::class)
             ->registration(Register::class)
             ->passwordReset()

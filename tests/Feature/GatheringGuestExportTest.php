@@ -31,6 +31,8 @@ class GatheringGuestExportTest extends TestCase
             'guest_count' => 2,
             'note' => 'Hẹn gặp mọi người.',
             'responded_at' => '2026-12-20 09:30:00',
+            'guest_group_id' => $gathering->guestGroups()->create(['name' => 'BNI'])->id,
+            'review_note' => 'Hỏi lại',
         ]);
         $gathering->guests()->create(['name' => '=1+1', 'code' => 'cong-thuc', 'rsvp_status' => 'pending']);
         // Khách của thiệp khác không được lẫn vào file.
@@ -47,9 +49,9 @@ class GatheringGuestExportTest extends TestCase
         [$rows, $hasFormula] = $this->readXlsx(base64_decode($component->effects['download']['content']));
 
         $this->assertSame([
-            ['STT', 'Khách mời', 'Đơn vị / Công ty', 'Số điện thoại', 'Link mời riêng', 'Phản hồi', 'Số người', 'Lời nhắn / lời chúc', 'Phản hồi lúc'],
-            [1, 'Nguyễn Văn A', 'Công ty XYZ', '0912345678', route('gathering.invitation.show', ['thiep-cua-khach', 'nguyen-van-a']), 'Có mặt', 2, 'Hẹn gặp mọi người.', '09:30 20/12/2026'],
-            [2, '=1+1', '', '', route('gathering.invitation.show', ['thiep-cua-khach', 'cong-thuc']), 'Chưa phản hồi', 1, '', ''],
+            ['STT', 'Khách mời', 'Nhóm', 'Đơn vị / Công ty', 'Số điện thoại', 'Link mời riêng', 'Phản hồi', 'Số người', 'Lời nhắn / lời chúc', 'Phản hồi lúc', 'Cần kiểm tra'],
+            [1, 'Nguyễn Văn A', 'BNI', 'Công ty XYZ', '0912345678', route('gathering.invitation.show', ['thiep-cua-khach', 'nguyen-van-a']), 'Có mặt', 2, 'Hẹn gặp mọi người.', '09:30 20/12/2026', 'Hỏi lại'],
+            [2, '=1+1', '', '', '', route('gathering.invitation.show', ['thiep-cua-khach', 'cong-thuc']), 'Chưa phản hồi', 1, '', '', ''],
         ], $rows);
         $this->assertFalse($hasFormula, 'Tên khách bắt đầu bằng "=" không được thành công thức Excel.');
     }
@@ -68,8 +70,8 @@ class GatheringGuestExportTest extends TestCase
         $this->createGathering('thiep-khac', User::factory()->create())->guests()->create(['name' => 'Người Lạ']);
 
         $this->assertSame(
-            "STT\tKhách mời\tĐơn vị / Công ty\tSố điện thoại\tLink mời riêng\tPhản hồi\tSố người\tLời nhắn / lời chúc\tPhản hồi lúc\n"
-            ."1\t'=IMPORTXML(\"http://x\",\"//a\")\t\t'0912345678\t".route('gathering.invitation.show', ['thiep', 'a'])."\tCó mặt\t2\tDòng 1 Dòng 2\t",
+            "STT\tKhách mời\tNhóm\tĐơn vị / Công ty\tSố điện thoại\tLink mời riêng\tPhản hồi\tSố người\tLời nhắn / lời chúc\tPhản hồi lúc\tCần kiểm tra\n"
+            ."1\t'=IMPORTXML(\"http://x\",\"//a\")\t\t\t'0912345678\t".route('gathering.invitation.show', ['thiep', 'a'])."\tCó mặt\t2\tDòng 1 Dòng 2\t\t",
             GatheringGuestExport::clipboardTable($gathering),
         );
     }
@@ -119,7 +121,7 @@ class GatheringGuestExportTest extends TestCase
 
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
-                $rows[] = array_pad($row->toArray(), 9, '');
+                $rows[] = array_pad($row->toArray(), 11, '');
             }
         }
 

@@ -18,6 +18,7 @@
 
     <x-filament::section compact>
         <strong>Cách gửi:</strong> bấm “Nhập danh sách nhanh” để dán tên khách, rồi bấm “Copy lời mời” ở từng người và dán vào Zalo. Copy xong khách đó tự chuyển sang “Đã gửi”; copy nhầm thì bấm dấu ba chấm để bỏ đánh dấu. Mỗi người có một link riêng, đừng gửi nhầm link của người khác.
+        <br><strong>Nhóm khách:</strong> bấm hình cái phễu để lọc theo nhóm; tích nhiều khách rồi chọn “Chuyển nhóm” để xếp nhóm một lượt. Dòng có dấu ⚠ là khách nên xem lại tên hoặc thông tin trước khi gửi; ghi chú này khách không nhìn thấy.
     </x-filament::section>
 
     @livewire(

@@ -52,8 +52,12 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await expect(customer.getByText(TITLE)).toBeVisible();
     await snap(customer, 'customer-dashboard');
 
+    // Chuyển trang kiểu SPA: không tải lại cả trang nên biến đặt trên window vẫn còn.
+    await customer.evaluate(() => { window.spaMarker = true; });
     await customer.getByRole('link', { name: 'Khách mời', exact: true }).click();
     await customer.waitForURL(/\/khach-moi$/);
+    await expect(customer.getByRole('button', { name: 'Nhập danh sách nhanh' })).toBeVisible();
+    expect(await customer.evaluate(() => window.spaMarker)).toBe(true);
     // Các bài test khác dùng chung CSDL có thể đã thêm khách, nên đếm phần tăng thêm.
     const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Khách trong danh sách\s*(\d+)/)[1]);
     const total = (await invited()) + 2;
@@ -80,6 +84,25 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
 
     await customer.reload();
     expect(await invited()).toBe(total);
+
+    // Nhóm khách: tạo nhóm, tích khách rồi chuyển nhóm, lọc theo nhóm.
+    await customer.getByRole('button', { name: 'Quản lý nhóm' }).click();
+    const groupsModal = customer.locator('.fi-modal-window', { hasText: 'Nhóm khách' });
+    await groupsModal.getByRole('button', { name: 'Thêm nhóm' }).click();
+    await groupsModal.getByLabel('Tên nhóm').fill('BNI');
+    await snap(customer, 'groups-modal');
+    await groupsModal.getByRole('button', { name: 'Lưu nhóm' }).click();
+    await expect(customer.locator('.fi-no-notification', { hasText: 'Đã lưu nhóm khách' })).toBeVisible();
+    await row.getByRole('checkbox').check();
+    await customer.getByRole('button', { name: 'Chuyển nhóm' }).click();
+    const moveModal = customer.locator('.fi-modal-window', { hasText: 'Để trống là bỏ khách khỏi nhóm' });
+    await moveModal.getByLabel('Nhóm khách').selectOption({ label: 'BNI' });
+    await moveModal.getByRole('button', { name: 'Chuyển', exact: true }).click();
+    await expect(row.getByText('BNI', { exact: true })).toBeVisible();
+    await customer.locator('.fi-ta-filters-dropdown button').first().click();
+    await customer.locator('.fi-ta-filters').getByLabel('Nhóm khách').selectOption({ label: 'BNI (1)' });
+    await expect(customer.locator('tr', { hasText: 'Nguyễn Văn An' })).toBeHidden();
+    await expect(row).toBeVisible();
     await snap(customer, 'customer-guests');
 
     // Điện thoại: phiên riêng (cùng đăng nhập); nút copy phải nằm trong màn hình, không phải kéo ngang bảng.
@@ -123,9 +146,9 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await customer.bringToFront();
     const table = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n').split('\n').map((line) => line.split('\t'));
     expect(table).toHaveLength(total + 1);
-    expect(table.every((cells) => cells.length === 9)).toBe(true);
-    expect(table.at(-1)[1]).toBe('Trần O\'Neil "Bình"');
-    expect(table.at(-1)[4]).toBe(guestUrl);
+    expect(table.every((cells) => cells.length === 11)).toBe(true);
+    expect(table.at(-1).slice(1, 3)).toEqual(['Trần O\'Neil "Bình"', 'BNI']);
+    expect(table.at(-1)[5]).toBe(guestUrl);
 
     // Link vừa copy mở đúng thiệp của khách đó.
     await customer.goto(guestUrl);
