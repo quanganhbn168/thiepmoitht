@@ -22,7 +22,7 @@
         </x-filament::section>
     @endunless
 
-    <div wire:poll.15s data-guest-stats>
+    <div wire:poll.30s.visible data-guest-stats>
         <x-filament::section compact>
             @include('filament.customer.components.guest-progress', ['stats' => $this->gathering()->guestStats()])
         </x-filament::section>

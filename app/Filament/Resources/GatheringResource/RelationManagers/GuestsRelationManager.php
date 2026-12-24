@@ -27,8 +27,7 @@ use Filament\Tables\Actions\BulkAction;
 use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
-use Filament\Tables\Columns\Layout\Split;
-use Filament\Tables\Columns\Layout\Stack;
+use Filament\Tables\Columns\Layout\View;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -202,31 +201,16 @@ class GuestsRelationManager extends RelationManager
             ->emptyStateDescription('Đổi mục lọc phía trên, hoặc bấm “Thêm khách”.')
             // Xếp theo dòng thay vì nhiều cột: trên điện thoại không phải kéo ngang.
             ->columns([
-                Split::make([
-                    Stack::make([
-                        TextColumn::make('name')
-                            ->searchable(['name', 'review_note', 'organization', 'phone'])
-                            ->weight('bold')
-                            ->wrap(),
-                        TextColumn::make('details')
-                            ->state(fn (GatheringGuest $record): string => implode(' · ', array_filter([
-                                $record->group?->name, $record->organization, $record->phone,
-                            ])))
-                            ->size('sm')
-                            ->color('gray')
-                            ->wrap(),
-                        TextColumn::make('review_note')
-                            ->size('xs')
-                            ->color('warning')
-                            ->icon('heroicon-m-exclamation-triangle')
-                            ->wrap(),
-                        TextColumn::make('wish')
-                            ->state(fn (GatheringGuest $record): ?string => $record->rsvp_status !== 'pending' && filled($record->note) ? '“'.$record->note.'”' : null)
-                            ->size('sm')
-                            ->wrap(),
-                    ])->space(1),
+                View::make('filament.components.guest-row')->schema([
+                    TextColumn::make('name')
+                        ->searchable(['name', 'review_note', 'organization', 'phone']),
+                    TextColumn::make('details')
+                        ->state(fn (GatheringGuest $record): string => implode(' · ', array_filter([
+                            $record->group?->name, $record->organization, $record->phone,
+                        ]))),
+                    TextColumn::make('wish')
+                        ->state(fn (GatheringGuest $record): ?string => $record->rsvp_status !== 'pending' && filled($record->note) ? '“'.$record->note.'”' : null),
                     TextColumn::make('invited_state')
-                        ->badge()
                         ->state(fn (GatheringGuest $record): string => match (true) {
                             $record->rsvp_status === 'attending' => 'Sẽ đến · '.$record->guest_count.' người',
                             $record->rsvp_status === 'declined' => 'Báo vắng',
@@ -239,8 +223,7 @@ class GuestsRelationManager extends RelationManager
                             $record->invited_at !== null => 'info',
                             default => 'gray',
                         })
-                        ->tooltip(fn (GatheringGuest $record): ?string => $record->invited_at ? 'Gửi lúc '.$record->invited_at->format('H:i d/m/Y') : null)
-                        ->grow(false),
+                        ->tooltip(fn (GatheringGuest $record): ?string => $record->invited_at ? 'Gửi lúc '.$record->invited_at->format('H:i d/m/Y') : null),
                 ]),
             ])
             ->paginationPageOptions([25, 50, 100])
@@ -481,7 +464,7 @@ class GuestsRelationManager extends RelationManager
                             'png',
                         )),
                     DeleteAction::make()->label('Xoá khách')->after(fn () => $this->dispatch('guests-updated')),
-                ])->tooltip('Việc khác'),
+                ])->view('filament.components.guest-menu'),
             ])
             ->bulkActions([
                 BulkAction::make('assign_group')

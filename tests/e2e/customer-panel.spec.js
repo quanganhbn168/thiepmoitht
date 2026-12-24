@@ -72,7 +72,7 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     const row = customer.locator('.fi-ta-record', { hasText: "Trần O'Neil" });
     await row.getByRole('button', { name: 'Copy lời mời' }).click();
     await expect(customer.locator('.fi-no-notification', { hasText: 'Đã chép lời mời' })).toBeVisible();
-    // Copy xong: khách chuyển sang "Đã gửi" và ô đếm tự cập nhật, không cần tải lại trang (nhanh hơn nhịp tự làm mới 15 giây).
+    // Copy xong: khách chuyển sang "Đã gửi" và ô đếm tự cập nhật, không cần tải lại trang (nhanh hơn nhịp tự làm mới 30 giây).
     await expect(row.getByText('Đã gửi', { exact: true })).toBeVisible();
     await expect(customer.locator('[data-guest-stats]')).toContainText(new RegExp(`Đã gửi thiệp\\s*1/${total}\\s`), { timeout: 4000 });
     await expect(customer.locator('.fi-tabs-item', { hasText: 'Đã gửi' })).toContainText(/Đã gửi\s*1\s*$/);

@@ -79,6 +79,18 @@ class InvitedGuestTest extends TestCase
         $this->assertNotNull($sent->refresh()->invited_at);
     }
 
+    /** Từng có lúc 34 KB mỗi khách, bảng 25 dòng nặng 1 MB và bấm gì cũng chậm. */
+    public function test_each_guest_row_stays_light(): void
+    {
+        $empty = strlen($this->guests()->html());
+        foreach (range(1, 20) as $i) {
+            $this->gathering->guests()->create(['name' => "Khách $i", 'phone' => '0987654321', 'review_note' => 'Xem lại']);
+        }
+
+        $page = $this->guests()->assertSee('Khách 20')->assertSee('Sửa thông tin')->assertSee('Xoá khách');
+        $this->assertLessThan(17_000, (strlen($page->html()) - $empty) / 20);
+    }
+
     /** @return list<int> */
     private function totals(): array
     {
