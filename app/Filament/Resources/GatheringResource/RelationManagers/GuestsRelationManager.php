@@ -4,6 +4,7 @@ namespace App\Filament\Resources\GatheringResource\RelationManagers;
 
 use App\Filament\Resources\GatheringResource;
 use App\Models\GatheringGuest;
+use App\Support\GatheringGuestExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
@@ -142,6 +143,13 @@ class GuestsRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+
+                Action::make('export_guests')
+                    ->label('Xuất Excel')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->tooltip('Tải danh sách khách mời kèm link mời riêng và phản hồi')
+                    ->action(fn (): StreamedResponse => GatheringGuestExport::download($this->getOwnerRecord())),
 
                 CreateAction::make()->label('Thêm từng khách'),
             ])
