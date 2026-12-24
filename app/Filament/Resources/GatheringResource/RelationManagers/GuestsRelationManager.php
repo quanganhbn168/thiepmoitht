@@ -8,6 +8,7 @@ use App\Support\GatheringGuestExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Form;
@@ -23,6 +24,7 @@ use Filament\Tables\Table;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Unique;
 
 class GuestsRelationManager extends RelationManager
 {
@@ -48,6 +50,13 @@ class GuestsRelationManager extends RelationManager
                 ->required()
                 ->helperText('Tự tạo từ tên; có thể sửa để link ngắn hơn.')
                 ->rule('regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
+                ->unique(
+                    table: GatheringGuest::class,
+                    column: 'code',
+                    ignoreRecord: true,
+                    modifyRuleUsing: fn (Unique $rule): Unique => $rule->where('gathering_id', $this->getOwnerRecord()->getKey()),
+                )
+                ->validationMessages(['unique' => 'Mã link này đã có khách khác dùng. Đổi mã khác, ví dụ thêm số ở cuối.'])
                 ->maxLength(255),
             TextInput::make('greeting')
                 ->label('Lời xưng hô riêng')
@@ -113,6 +122,9 @@ class GuestsRelationManager extends RelationManager
                             ->rows(18)
                             ->required()
                             ->helperText('Có thể paste trực tiếp từ Excel hoặc Zalo. Dòng trống sẽ được bỏ qua.'),
+                        Checkbox::make('allow_duplicates')
+                            ->label('Vẫn thêm tên trùng')
+                            ->helperText('Bình thường tên đã có sẽ được bỏ qua. Tích ô này khi có hai người trùng tên thật.'),
                     ])
                     ->action(function (array $data): void {
                         $names = collect(preg_split('/\R/u', (string) $data['guest_names']))
@@ -133,17 +145,51 @@ class GuestsRelationManager extends RelationManager
                             return;
                         }
 
+                        $skipped = collect();
+
+                        if (! ($data['allow_duplicates'] ?? false)) {
+                            // So tên không phân biệt hoa thường và khoảng trắng thừa; dấu tiếng Việt thì có phân biệt.
+                            $key = fn (string $name): string => Str::lower(Str::squish($name));
+                            $seen = $this->getOwnerRecord()->guests()->pluck('name')
+                                ->mapWithKeys(fn (string $name): array => [$key($name) => true])
+                                ->all();
+
+                            [$names, $skipped] = $names->partition(function (string $name) use ($key, &$seen): bool {
+                                $isNew = ! isset($seen[$key($name)]);
+                                $seen[$key($name)] = true;
+
+                                return $isNew;
+                            });
+                        }
+
                         $this->getOwnerRecord()->guests()->createMany(
                             $names->map(fn (string $name): array => [
                                 'name' => $name,
                                 'rsvp_status' => 'pending',
-                            ])->all()
+                            ])->values()->all()
                         );
 
+                        $title = $names->isEmpty()
+                            ? 'Không thêm khách nào: tất cả đều đã có'
+                            : 'Đã tạo '.$names->count().' khách mời';
+
+                        if ($skipped->isEmpty()) {
+                            Notification::make()
+                                ->title($title)
+                                ->body('Mỗi người đã có một link mời riêng để copy và gửi.')
+                                ->success()
+                                ->send();
+
+                            return;
+                        }
+
                         Notification::make()
-                            ->title('Đã tạo ' . $names->count() . ' khách mời')
-                            ->body('Mỗi người đã có một link mời riêng để copy và gửi.')
-                            ->success()
+                            ->title($title)
+                            ->body(e('Bỏ qua '.$skipped->count().' tên trùng: '.$skipped->take(10)->implode(', ')
+                                .($skipped->count() > 10 ? '…' : '')
+                                .'. Nếu là hai người khác nhau, nhập lại và tích “Vẫn thêm tên trùng”.'))
+                            ->warning()
+                            ->persistent()
                             ->send();
                     }),
 
