@@ -42,7 +42,9 @@ class CustomerGuestPanelTest extends TestCase
         $page = Livewire::test(ManageGuests::class, ['record' => $own->getRouteKey()]);
 
         $this->assertSame([
-            'Đã mời' => 4,
+            'Khách trong danh sách' => 4,
+            'Đã gửi thiệp' => 0,
+            'Chưa gửi' => 1,
             'Báo có mặt' => 2,
             'Tổng số người đến' => 4,
             'Báo vắng' => 1,

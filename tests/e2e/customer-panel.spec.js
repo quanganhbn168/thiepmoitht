@@ -55,7 +55,7 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await customer.getByRole('link', { name: 'Khách mời', exact: true }).click();
     await customer.waitForURL(/\/khach-moi$/);
     // Các bài test khác dùng chung CSDL có thể đã thêm khách, nên đếm phần tăng thêm.
-    const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Đã mời\s*(\d+)/)[1]);
+    const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Khách trong danh sách\s*(\d+)/)[1]);
     const total = (await invited()) + 2;
     await customer.getByRole('button', { name: 'Nhập danh sách nhanh' }).click();
     await customer.getByLabel('Danh sách khách mời').fill("Nguyễn Văn An\nTrần O'Neil \"Bình\"");
@@ -64,6 +64,10 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     const row = customer.locator('tr', { hasText: "Trần O'Neil" });
     await row.getByRole('button', { name: 'Copy lời mời' }).click();
     await expect(customer.locator('.fi-no-notification', { hasText: 'Đã chép lời mời' })).toBeVisible();
+    // Copy xong: khách chuyển sang "Đã gửi" và ô đếm tự cập nhật, không cần tải lại trang (nhanh hơn nhịp tự làm mới 15 giây).
+    await expect(row.getByText('Đã gửi', { exact: true })).toBeVisible();
+    await expect(customer.locator('[data-guest-stats]')).toContainText(/Đã gửi thiệp\s*1\s/, { timeout: 4000 });
+    await expect(customer.locator('tr', { hasText: 'Nguyễn Văn An' }).getByText('Chưa gửi', { exact: true })).toBeVisible();
     // Windows trả clipboard với xuống dòng \r\n.
     const copied = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
     const guestUrl = copied.split('Thiệp mời riêng: ')[1];

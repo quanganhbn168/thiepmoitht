@@ -18,8 +18,10 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\ActionsPosition;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Unique;
@@ -74,6 +76,16 @@ class GuestsRelationManager extends RelationManager
         ])->columns(2);
     }
 
+    /**
+     * Trình duyệt gọi sau khi chép lời mời thành công. Chỉ tìm trong khách của thiệp đang mở,
+     * và giữ thời điểm gửi đầu tiên khi copy lại.
+     */
+    public function markInvited(int $guestId): void
+    {
+        $this->getOwnerRecord()->guests()->whereKey($guestId)->whereNull('invited_at')->update(['invited_at' => now()]);
+        $this->dispatch('guests-updated');
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -81,6 +93,18 @@ class GuestsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('name')->label('Khách mời')->searchable()->weight('bold'),
                 TextColumn::make('code')->label('Mã link')->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('invited_state')
+                    ->label('Gửi thiệp')
+                    ->badge()
+                    ->state(fn (GatheringGuest $record): string => match (true) {
+                        $record->invited_at !== null => 'Đã gửi',
+                        $record->rsvp_status !== 'pending' => 'Tự xác nhận',
+                        default => 'Chưa gửi',
+                    })
+                    ->color(fn (string $state): string => match ($state) {
+                        'Đã gửi' => 'success', 'Tự xác nhận' => 'info', default => 'warning',
+                    })
+                    ->tooltip(fn (GatheringGuest $record): ?string => $record->invited_at?->format('H:i d/m/Y')),
                 TextColumn::make('rsvp_status')->label('Phản hồi')->badge()->color(fn (string $state): string => match ($state) {
                     'attending' => 'success', 'declined' => 'danger', default => 'gray',
                 })->formatStateUsing(fn (string $state): string => match ($state) {
@@ -98,6 +122,17 @@ class GuestsRelationManager extends RelationManager
                     ->copyMessage('Đã chép link mời riêng')
                     ->url(fn (GatheringGuest $record): string => $this->getOwnerRecord()->publicUrl($record))
                     ->openUrlInNewTab(),
+            ])
+            ->filters([
+                SelectFilter::make('invited')
+                    ->label('Gửi thiệp')
+                    ->placeholder('Tất cả')
+                    ->options(['sent' => 'Đã gửi', 'unsent' => 'Chưa gửi'])
+                    ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                        'sent' => $query->whereNotNull('invited_at'),
+                        'unsent' => $query->awaitingInvitation(),
+                        default => $query,
+                    }),
             ])
             ->headerActions([
                 Action::make('quick_add')
@@ -212,11 +247,20 @@ class GuestsRelationManager extends RelationManager
                     ->label('Copy lời mời')
                     ->icon('heroicon-o-clipboard-document')
                     ->color('success')
-                    ->tooltip('Chép lời mời kèm link riêng để dán vào Zalo')
+                    ->tooltip('Chép lời mời kèm link riêng để dán vào Zalo, và đánh dấu khách này đã gửi')
                     ->alpineClickHandler(fn (GatheringGuest $record): string => 'window.navigator.clipboard.writeText('
                         .Js::from($this->getOwnerRecord()->invitationMessage($record))
-                        .').then(() => new FilamentNotification().title('.Js::from('Đã chép lời mời '.$record->name).').success().send())'),
+                        .').then(() => { new FilamentNotification().title('.Js::from('Đã chép lời mời '.$record->name)
+                        .').success().send(); $wire.markInvited('.(int) $record->getKey().') })'),
                 ActionGroup::make([
+                    Action::make('toggle_invited')
+                        ->label(fn (GatheringGuest $record): string => $record->invited_at ? 'Bỏ đánh dấu đã gửi' : 'Đánh dấu đã gửi')
+                        ->icon(fn (GatheringGuest $record): string => $record->invited_at ? 'heroicon-o-x-circle' : 'heroicon-o-check-circle')
+                        ->color('gray')
+                        ->action(function (GatheringGuest $record): void {
+                            $record->update(['invited_at' => $record->invited_at ? null : now()]);
+                            $this->dispatch('guests-updated');
+                        }),
                     Action::make('download_guest_qr')
                         ->label('Tải QR riêng')
                         ->icon('heroicon-o-qr-code')

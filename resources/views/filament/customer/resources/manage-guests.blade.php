@@ -17,7 +17,7 @@
     </div>
 
     <x-filament::section compact>
-        <strong>Cách gửi:</strong> bấm “Nhập danh sách nhanh” để dán tên khách, rồi bấm “Copy lời mời” ở từng người và dán vào Zalo. Mỗi người có một link riêng, đừng gửi nhầm link của người khác.
+        <strong>Cách gửi:</strong> bấm “Nhập danh sách nhanh” để dán tên khách, rồi bấm “Copy lời mời” ở từng người và dán vào Zalo. Copy xong khách đó tự chuyển sang “Đã gửi”; copy nhầm thì bấm dấu ba chấm để bỏ đánh dấu. Mỗi người có một link riêng, đừng gửi nhầm link của người khác.
     </x-filament::section>
 
     @livewire(

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -21,7 +22,16 @@ class GatheringGuest extends Model
 
     protected $casts = [
         'responded_at' => 'datetime',
+        'invited_at' => 'datetime',
     ];
+
+    /**
+     * Khách chưa được gửi thiệp và cũng chưa phản hồi. Người tự xác nhận ở link chung không cần gửi nữa.
+     */
+    public function scopeAwaitingInvitation(Builder $query): void
+    {
+        $query->whereNull('invited_at')->where('rsvp_status', 'pending');
+    }
 
     public function gathering(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {

@@ -8,6 +8,7 @@ use Filament\Actions\Action;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Attributes\On;
 
 /**
  * Trang gọn cho khách hàng: chỉ danh sách khách mời và tình hình phản hồi, không lẫn form chỉnh thiệp.
@@ -33,6 +34,12 @@ class ManageGuests extends Page
         return 'Khách mời: '.$this->gathering()->title;
     }
 
+    #[On('guests-updated')]
+    public function refreshStats(): void
+    {
+        // Chỉ cần nhận sự kiện là trang tự vẽ lại với số mới.
+    }
+
     /**
      * @return array<string, int>
      */
@@ -42,7 +49,9 @@ class ManageGuests extends Page
         $attending = $guests->where('rsvp_status', 'attending');
 
         return [
-            'Đã mời' => $guests->count(),
+            'Khách trong danh sách' => $guests->count(),
+            'Đã gửi thiệp' => $this->gathering()->guests()->whereNotNull('invited_at')->count(),
+            'Chưa gửi' => $this->gathering()->guests()->awaitingInvitation()->count(),
             'Báo có mặt' => $attending->count(),
             'Tổng số người đến' => (int) $attending->sum('guest_count'),
             'Báo vắng' => $guests->where('rsvp_status', 'declined')->count(),
