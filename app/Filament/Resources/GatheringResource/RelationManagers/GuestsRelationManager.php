@@ -154,6 +154,19 @@ class GuestsRelationManager extends RelationManager
                     ->tooltip('Tải danh sách khách mời kèm link mời riêng và phản hồi')
                     ->action(fn (): StreamedResponse => GatheringGuestExport::download($this->getOwnerRecord())),
 
+                Action::make('google_sheets')
+                    ->label('Google Sheets')
+                    ->icon('heroicon-o-table-cells')
+                    ->color('gray')
+                    ->modalHeading('Đưa danh sách sang Google Sheets')
+                    ->modalWidth('md')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Đóng')
+                    ->modalContent(fn () => view('filament.components.google-sheets-export', [
+                        'table' => GatheringGuestExport::clipboardTable($this->getOwnerRecord()),
+                        'count' => $this->getOwnerRecord()->guests()->count(),
+                    ])),
+
                 CreateAction::make()->label('Thêm từng khách'),
             ])
             ->actions([

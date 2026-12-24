@@ -100,6 +100,22 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     ]);
     expect(download.suggestedFilename()).toBe('khach-moi-toan-nam-15-nam.xlsx');
 
+    // Google Sheets: chép cả bảng rồi mở bảng tính mới (chặn mạng thật, chỉ kiểm đúng địa chỉ được mở).
+    await context.route('https://docs.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'sheets' }));
+    await customer.getByRole('button', { name: 'Google Sheets', exact: true }).click();
+    const sheetsButton = customer.getByRole('button', { name: 'Copy 2 khách và mở Google Sheets' });
+    await expect(sheetsButton).toBeVisible();
+    await snap(customer, 'google-sheets-modal');
+    const [sheetsTab] = await Promise.all([context.waitForEvent('page'), sheetsButton.click()]);
+    await expect(sheetsTab).toHaveURL('https://docs.google.com/spreadsheets/create');
+    await sheetsTab.close();
+    await customer.bringToFront();
+    const table = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n').split('\n').map((line) => line.split('\t'));
+    expect(table).toHaveLength(3);
+    expect(table.map((cells) => cells.length)).toEqual([9, 9, 9]);
+    expect(table[2][1]).toBe('Trần O\'Neil "Bình"');
+    expect(table[2][4]).toBe(`${baseURL}/toan-nam-15-nam/tran-oneil-binh`);
+
     // Link vừa copy mở đúng thiệp của khách đó.
     await customer.goto(copied.split('Thiệp mời riêng: ')[1]);
     await expect(customer.locator('.invite__name')).toContainText("Trần O'Neil");

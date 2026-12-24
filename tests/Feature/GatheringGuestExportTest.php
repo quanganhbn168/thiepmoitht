@@ -6,6 +6,7 @@ use App\Filament\Customer\Resources\GatheringResource\Pages\EditGathering;
 use App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager;
 use App\Models\Gathering;
 use App\Models\User;
+use App\Support\GatheringGuestExport;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -50,6 +51,26 @@ class GatheringGuestExportTest extends TestCase
             [2, '=1+1', '', '', route('gathering.invitation.show', ['thiep-cua-khach', 'cong-thuc']), 'Chưa phản hồi', 1, '', ''],
         ], $rows);
         $this->assertFalse($hasFormula, 'Tên khách bắt đầu bằng "=" không được thành công thức Excel.');
+    }
+
+    public function test_clipboard_table_keeps_columns_phone_zeros_and_blocks_formulas(): void
+    {
+        $gathering = $this->createGathering('thiep', User::factory()->create());
+        $gathering->guests()->create([
+            'name' => '=IMPORTXML("http://x","//a")',
+            'code' => 'a',
+            'phone' => '0912345678',
+            'rsvp_status' => 'attending',
+            'guest_count' => 2,
+            'note' => "Dòng 1\nDòng\t2",
+        ]);
+        $this->createGathering('thiep-khac', User::factory()->create())->guests()->create(['name' => 'Người Lạ']);
+
+        $this->assertSame(
+            "STT\tKhách mời\tĐơn vị / Công ty\tSố điện thoại\tLink mời riêng\tPhản hồi\tSố người\tLời nhắn / lời chúc\tPhản hồi lúc\n"
+            ."1\t'=IMPORTXML(\"http://x\",\"//a\")\t\t'0912345678\t".route('gathering.invitation.show', ['thiep', 'a'])."\tCó mặt\t2\tDòng 1 Dòng 2\t",
+            GatheringGuestExport::clipboardTable($gathering),
+        );
     }
 
     public function test_customer_cannot_open_another_customers_guest_list(): void
