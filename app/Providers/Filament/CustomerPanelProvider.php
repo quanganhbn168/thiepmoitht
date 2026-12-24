@@ -13,11 +13,13 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class CustomerPanelProvider extends PanelProvider
@@ -37,6 +39,12 @@ class CustomerPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Amber,
             ])
+            // Filament mặc định mở menu và nhớ trong localStorage: trên điện thoại menu che kín trang
+            // ngay lần đầu vào. Màn hình nhỏ thì luôn đóng sẵn (chạy trước khi Alpine đọc giá trị).
+            ->renderHook(
+                PanelsRenderHook::SCRIPTS_BEFORE,
+                fn (): HtmlString => new HtmlString("<script>if (window.innerWidth < 1024) localStorage.setItem('isOpen', 'false')</script>"),
+            )
             ->discoverResources(in: app_path('Filament/Customer/Resources'), for: 'App\Filament\Customer\Resources')
             ->pages([
                 CustomerDashboard::class,

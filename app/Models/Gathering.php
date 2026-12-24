@@ -99,6 +99,16 @@ class Gathering extends Model implements HasCustomDomain, HasMedia
         return route($name, $parameters);
     }
 
+    /**
+     * Lời mời soạn sẵn kèm link riêng của khách, để dán vào Zalo/tin nhắn.
+     */
+    public function invitationMessage(GatheringGuest $guest): string
+    {
+        $greeting = rtrim(trim((string) $guest->greeting) ?: 'Kính gửi '.$guest->name, " ,.\n");
+
+        return $greeting.",\nTrân trọng kính mời tham dự: ".$this->title.".\nThiệp mời riêng: ".$this->publicUrl($guest);
+    }
+
     public function getCoverUrl(): ?string
     {
         return $this->getFirstMediaUrl('cover')

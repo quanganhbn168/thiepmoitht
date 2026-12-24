@@ -53,6 +53,11 @@ class CustomerDashboard extends Page
         return GatheringResource::getUrl('edit', ['record' => $gathering], panel: 'customer');
     }
 
+    public function getGatheringGuestsUrl(Gathering $gathering): string
+    {
+        return GatheringResource::getUrl('guests', ['record' => $gathering], panel: 'customer');
+    }
+
     /**
      * @return Collection<int, Wedding>
      */

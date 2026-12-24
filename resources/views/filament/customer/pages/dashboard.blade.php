@@ -5,7 +5,7 @@
             <h2 class="mt-2 text-2xl font-bold">Một tài khoản, nhiều loại thiệp.</h2>
             <p class="mt-2 max-w-2xl text-sm leading-6 text-primary-100">Quản lý Thiệp Hội ngộ và Thiệp cưới tại cùng một nơi. Các dịch vụ tiếp theo cũng sẽ thêm vào đây.</p>
             <div class="mt-5 flex flex-wrap gap-3">
-                <a href="{{ $this->getCreateGatheringUrl() }}" class="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primary-700 transition hover:bg-primary-50">Tạo thiệp Hội ngộ</a>
+                <a href="{{ $this->getCreateGatheringUrl() }}" class="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-primary-700 transition hover:bg-primary-50" style="color:rgb(var(--primary-700))">Tạo thiệp Hội ngộ</a>
                 <a href="{{ $this->getCreateWeddingUrl() }}" class="rounded-lg border border-white/40 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/10">Tạo thiệp cưới</a>
             </div>
         </div>
@@ -41,15 +41,15 @@
         @else
             <div class="divide-y divide-gray-100 dark:divide-gray-800">
                 @foreach ($this->getGatherings() as $gathering)
-                    <a href="{{ $this->getGatheringEditUrl($gathering) }}" class="flex items-center justify-between gap-4 px-6 py-4 transition hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                        <div class="min-w-0">
+                    <div class="flex items-center justify-between gap-4 px-6 py-4" style="flex-wrap:wrap">
+                        <a href="{{ $this->getGatheringEditUrl($gathering) }}" class="min-w-0" style="flex:1 1 220px">
                             <p class="truncate font-semibold text-gray-950 dark:text-white">{{ $gathering->title }}</p>
                             <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                 {{ $gathering->event_time?->format('H:i d/m/Y') ?? $gathering->event_date?->format('d/m/Y') ?? 'Chưa chốt thời gian' }}
                                 <span class="px-1">·</span>
                                 {{ $gathering->guests_count }} khách mời
                             </p>
-                        </div>
+                        </a>
                         <span @class([
                             'rounded-full px-2.5 py-1 text-xs font-semibold',
                             'bg-success-50 text-success-700 dark:bg-success-500/10 dark:text-success-400' => $gathering->status === 'published',
@@ -57,7 +57,8 @@
                         ])>
                             {{ $gathering->status === 'published' ? 'Đã xuất bản' : 'Bản nháp' }}
                         </span>
-                    </a>
+                        <x-filament::button tag="a" :href="$this->getGatheringGuestsUrl($gathering)" icon="heroicon-o-user-group">Khách mời</x-filament::button>
+                    </div>
                 @endforeach
             </div>
         @endif

@@ -16,9 +16,12 @@ use Filament\Tables\Actions\CreateAction;
 use Filament\Tables\Actions\DeleteAction;
 use Filament\Tables\Actions\EditAction;
 use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\ActionsPosition;
 use Filament\Tables\Table;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Js;
 use Illuminate\Support\Str;
 
 class GuestsRelationManager extends RelationManager
@@ -76,7 +79,7 @@ class GuestsRelationManager extends RelationManager
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')->label('Khách mời')->searchable()->weight('bold'),
-                TextColumn::make('code')->label('Mã link')->toggleable(),
+                TextColumn::make('code')->label('Mã link')->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('rsvp_status')->label('Phản hồi')->badge()->color(fn (string $state): string => match ($state) {
                     'attending' => 'success', 'declined' => 'danger', default => 'gray',
                 })->formatStateUsing(fn (string $state): string => match ($state) {
@@ -154,19 +157,29 @@ class GuestsRelationManager extends RelationManager
                 CreateAction::make()->label('Thêm từng khách'),
             ])
             ->actions([
-                Action::make('download_guest_qr')
-                    ->label('QR riêng')
-                    ->icon('heroicon-o-qr-code')
-                    ->color('gray')
-                    ->tooltip('Tải mã QR mở đúng link mời riêng của khách này')
-                    ->action(fn (GatheringGuest $record): StreamedResponse => GatheringResource::downloadQr(
-                        $this->getOwnerRecord()->publicUrl($record),
-                        'qr-'.$this->getOwnerRecord()->slug.'-'.$record->code,
-                        'png',
-                    )),
-                EditAction::make(),
-                DeleteAction::make(),
-            ])
+                Action::make('copy_invitation')
+                    ->label('Copy lời mời')
+                    ->icon('heroicon-o-clipboard-document')
+                    ->color('success')
+                    ->tooltip('Chép lời mời kèm link riêng để dán vào Zalo')
+                    ->alpineClickHandler(fn (GatheringGuest $record): string => 'window.navigator.clipboard.writeText('
+                        .Js::from($this->getOwnerRecord()->invitationMessage($record))
+                        .').then(() => new FilamentNotification().title('.Js::from('Đã chép lời mời '.$record->name).').success().send())'),
+                ActionGroup::make([
+                    Action::make('download_guest_qr')
+                        ->label('Tải QR riêng')
+                        ->icon('heroicon-o-qr-code')
+                        ->color('gray')
+                        ->tooltip('Tải mã QR mở đúng link mời riêng của khách này')
+                        ->action(fn (GatheringGuest $record): StreamedResponse => GatheringResource::downloadQr(
+                            $this->getOwnerRecord()->publicUrl($record),
+                            'qr-'.$this->getOwnerRecord()->slug.'-'.$record->code,
+                            'png',
+                        )),
+                    EditAction::make(),
+                    DeleteAction::make(),
+                ]),
+            ], position: ActionsPosition::BeforeColumns)
             ->defaultSort('created_at', 'desc');
     }
 }
