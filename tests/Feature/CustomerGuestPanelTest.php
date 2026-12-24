@@ -3,10 +3,16 @@
 namespace Tests\Feature;
 
 use App\Filament\Customer\Resources\GatheringResource\Pages\EditGathering as CustomerEditGathering;
+use App\Filament\Customer\Resources\GatheringResource\Pages\ListGatherings as CustomerListGatherings;
 use App\Filament\Customer\Resources\GatheringResource\Pages\ManageGuests;
+use App\Filament\Customer\Resources\WeddingResource\Pages\EditWedding as CustomerEditWedding;
+use App\Filament\Customer\Resources\WeddingResource\Pages\ListWeddings as CustomerListWeddings;
 use App\Filament\Resources\GatheringResource\Pages\EditGathering;
+use App\Filament\Resources\GatheringResource\Pages\ListGatherings;
+use App\Filament\Resources\GatheringResource\RelationManagers\GuestsRelationManager;
 use App\Models\Gathering;
 use App\Models\User;
+use App\Models\Wedding;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -103,6 +109,42 @@ class CustomerGuestPanelTest extends TestCase
         // Kể cả khi thiệp vừa bị gỡ chủ: nút ẩn vì đang ở trang khách, không chỉ vì thiệp đã có chủ.
         $page->instance()->getRecord()->user_id = null;
         $this->assertTrue($page->instance()->getAction('issue_customer_account')->isHidden());
+    }
+
+    public function test_customer_cannot_delete_invitations_but_can_still_remove_a_guest(): void
+    {
+        $customer = User::factory()->create(['role' => User::ROLE_CUSTOMER]);
+        $gathering = $this->createGathering('cua-khach', $customer);
+        $wedding = Wedding::query()->create([
+            'slug' => 'thiep-cuoi',
+            'groom_name' => 'A',
+            'bride_name' => 'B',
+            'user_id' => $customer->id,
+        ]);
+        $guest = $gathering->guests()->create(['name' => 'Khách']);
+        $this->actingAs($customer);
+        Filament::setCurrentPanel(Filament::getPanel('customer'));
+
+        Livewire::test(CustomerEditGathering::class, ['record' => $gathering->getRouteKey()])->assertActionHidden('delete');
+        Livewire::test(CustomerEditWedding::class, ['record' => $wedding->getRouteKey()])->assertActionHidden('delete');
+        Livewire::test(CustomerListGatherings::class)->assertTableBulkActionHidden('delete');
+        Livewire::test(CustomerListWeddings::class)->assertTableBulkActionHidden('delete');
+
+        // Quản lý khách mời vẫn phải xoá được từng khách.
+        Livewire::test(GuestsRelationManager::class, ['ownerRecord' => $gathering, 'pageClass' => ManageGuests::class])
+            ->callTableAction('delete', $guest);
+        $this->assertModelMissing($guest);
+    }
+
+    public function test_admin_can_still_delete_invitations(): void
+    {
+        $gathering = $this->createGathering('thiep', null);
+        $this->actingAs(User::factory()->create(['email' => User::SUPER_ADMIN_EMAIL]));
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        Livewire::test(ListGatherings::class)->assertTableBulkActionVisible('delete');
+        Livewire::test(EditGathering::class, ['record' => $gathering->getRouteKey()])->callAction('delete');
+        $this->assertModelMissing($gathering);
     }
 
     private function createGathering(string $slug, ?User $owner): Gathering

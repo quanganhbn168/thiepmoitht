@@ -2,12 +2,15 @@
 
 namespace App\Filament\Customer\Resources;
 
+use App\Filament\Customer\Concerns\PreventsDeletion;
 use App\Filament\Customer\Resources\WeddingResource\Pages;
 use App\Filament\Resources\WeddingResource as BaseWeddingResource;
 use Illuminate\Database\Eloquent\Builder;
 
 class WeddingResource extends BaseWeddingResource
 {
+    use PreventsDeletion;
+
     protected static ?string $navigationGroup = 'Thiệp của tôi';
 
     protected static ?string $navigationLabel = 'Thiệp cưới';
