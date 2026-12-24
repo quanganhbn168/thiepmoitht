@@ -54,6 +54,9 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
 
     await customer.getByRole('link', { name: 'Khách mời', exact: true }).click();
     await customer.waitForURL(/\/khach-moi$/);
+    // Các bài test khác dùng chung CSDL có thể đã thêm khách, nên đếm phần tăng thêm.
+    const invited = async () => Number((await customer.locator('[data-guest-stats]').innerText()).match(/Đã mời\s*(\d+)/)[1]);
+    const total = (await invited()) + 2;
     await customer.getByRole('button', { name: 'Nhập danh sách nhanh' }).click();
     await customer.getByLabel('Danh sách khách mời').fill("Nguyễn Văn An\nTrần O'Neil \"Bình\"");
     await customer.getByRole('button', { name: 'Tạo danh sách khách mời' }).click();
@@ -63,12 +66,16 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await expect(customer.locator('.fi-no-notification', { hasText: 'Đã chép lời mời' })).toBeVisible();
     // Windows trả clipboard với xuống dòng \r\n.
     const copied = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n');
+    const guestUrl = copied.split('Thiệp mời riêng: ')[1];
     expect(copied).toBe(
-        `Kính gửi Trần O'Neil "Bình",\nTrân trọng kính mời tham dự: ${TITLE}.\nThiệp mời riêng: ${baseURL}/toan-nam-15-nam/tran-oneil-binh`,
+        `Kính gửi Trần O'Neil "Bình",\nTrân trọng kính mời tham dự: ${TITLE}.\nThiệp mời riêng: ${guestUrl}`,
     );
+    // Link giữ tên khách và có đuôi ngẫu nhiên 6 ký tự.
+    expect(guestUrl.startsWith(`${baseURL}/toan-nam-15-nam/tran-oneil-binh-`)).toBe(true);
+    expect(guestUrl.split('tran-oneil-binh-')[1]).toMatch(/^[2-9a-hjkmnp-z]{6}$/);
 
     await customer.reload();
-    await expect(customer.locator('[data-guest-stats]')).toContainText(/Đã mời\s*2/);
+    expect(await invited()).toBe(total);
     await snap(customer, 'customer-guests');
 
     // Điện thoại: phiên riêng (cùng đăng nhập); nút copy phải nằm trong màn hình, không phải kéo ngang bảng.
@@ -103,7 +110,7 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     // Google Sheets: chép cả bảng rồi mở bảng tính mới (chặn mạng thật, chỉ kiểm đúng địa chỉ được mở).
     await context.route('https://docs.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: 'sheets' }));
     await customer.getByRole('button', { name: 'Google Sheets', exact: true }).click();
-    const sheetsButton = customer.getByRole('button', { name: 'Copy 2 khách và mở Google Sheets' });
+    const sheetsButton = customer.getByRole('button', { name: `Copy ${total} khách và mở Google Sheets` });
     await expect(sheetsButton).toBeVisible();
     await snap(customer, 'google-sheets-modal');
     const [sheetsTab] = await Promise.all([context.waitForEvent('page'), sheetsButton.click()]);
@@ -111,13 +118,13 @@ test('admin cấp tài khoản, khách đăng nhập, nhập danh sách và copy
     await sheetsTab.close();
     await customer.bringToFront();
     const table = (await customer.evaluate(() => navigator.clipboard.readText())).replaceAll('\r\n', '\n').split('\n').map((line) => line.split('\t'));
-    expect(table).toHaveLength(3);
-    expect(table.map((cells) => cells.length)).toEqual([9, 9, 9]);
-    expect(table[2][1]).toBe('Trần O\'Neil "Bình"');
-    expect(table[2][4]).toBe(`${baseURL}/toan-nam-15-nam/tran-oneil-binh`);
+    expect(table).toHaveLength(total + 1);
+    expect(table.every((cells) => cells.length === 9)).toBe(true);
+    expect(table.at(-1)[1]).toBe('Trần O\'Neil "Bình"');
+    expect(table.at(-1)[4]).toBe(guestUrl);
 
     // Link vừa copy mở đúng thiệp của khách đó.
-    await customer.goto(copied.split('Thiệp mời riêng: ')[1]);
+    await customer.goto(guestUrl);
     await expect(customer.locator('.invite__name')).toContainText("Trần O'Neil");
     await context.close();
 });

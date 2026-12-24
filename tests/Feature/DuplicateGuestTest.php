@@ -29,7 +29,7 @@ class DuplicateGuestTest extends TestCase
 
     public function test_quick_add_skips_names_already_listed_and_keeps_the_old_guest(): void
     {
-        $old = $this->gathering->guests()->create(['name' => 'Nguyễn Văn An', 'rsvp_status' => 'attending']);
+        $old = $this->gathering->guests()->create(['name' => 'Nguyễn Văn An', 'code' => 'nguyen-van-an','rsvp_status' => 'attending']);
 
         $this->guests()
             ->callTableAction('quick_add', data: ['guest_names' => "nguyễn  văn AN\nTrần Bình\nTrần Bình\nNguyễn Văn Ân"])

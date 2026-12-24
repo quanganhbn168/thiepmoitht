@@ -24,6 +24,7 @@ class GatheringGuestExportTest extends TestCase
         $gathering = $this->createGathering('thiep-cua-khach', $customer);
         $gathering->guests()->create([
             'name' => 'Nguyễn Văn A',
+            'code' => 'nguyen-van-a',
             'organization' => 'Công ty XYZ',
             'phone' => '0912345678',
             'rsvp_status' => 'attending',

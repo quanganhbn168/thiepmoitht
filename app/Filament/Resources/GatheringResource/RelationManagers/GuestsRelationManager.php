@@ -6,8 +6,6 @@ use App\Filament\Resources\GatheringResource;
 use App\Models\GatheringGuest;
 use App\Support\GatheringGuestExport;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Filament\Forms\Get;
-use Filament\Forms\Set;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
@@ -38,17 +36,11 @@ class GuestsRelationManager extends RelationManager
             TextInput::make('name')
                 ->label('Tên khách mời')
                 ->required()
-                ->live(onBlur: true)
-                ->afterStateUpdated(function (Set $set, Get $get, ?string $state): void {
-                    if (blank($get('code')) && filled($state)) {
-                        $set('code', Str::slug($state));
-                    }
-                })
                 ->maxLength(255),
             TextInput::make('code')
                 ->label('Mã link')
-                ->required()
-                ->helperText('Tự tạo từ tên; có thể sửa để link ngắn hơn.')
+                ->placeholder('Để trống: hệ thống tự tạo')
+                ->helperText('Tự tạo từ tên kèm 6 ký tự ngẫu nhiên để người lạ không đoán được. Đổi mã thì link và QR đã gửi khách sẽ không mở được nữa.')
                 ->rule('regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/')
                 ->unique(
                     table: GatheringGuest::class,

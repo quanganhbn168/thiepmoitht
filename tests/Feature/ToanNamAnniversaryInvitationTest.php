@@ -248,7 +248,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
             ->assertFileDownloaded('qr-toan-nam-15-nam.svg', InvitationQr::downloadSvg($url), 'image/svg+xml');
 
         // Nút "QR riêng" từng khách: mã trỏ đúng link mời riêng của khách đó.
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
         $guestUrl = route('gathering.invitation.show', [$gathering, $guest]);
 
         Livewire::test(GuestsRelationManager::class, ['ownerRecord' => $gathering, 'pageClass' => EditGathering::class])
@@ -356,7 +356,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
     public function test_links_have_no_hoi_ngo_prefix_and_only_published_invitations_open(): void
     {
         $gathering = $this->seedInvitation();
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
 
         $this->assertSame(url('/toan-nam-15-nam'), route('gathering.show', $gathering));
         $this->assertSame(url('/toan-nam-15-nam/nguyen-van-a'), route('gathering.invitation.show', [$gathering, $guest]));
@@ -380,7 +380,7 @@ class ToanNamAnniversaryInvitationTest extends TestCase
     public function test_old_hoi_ngo_links_move_permanently_to_the_new_links(): void
     {
         $gathering = $this->seedInvitation();
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
 
         $this->get('/hoi-ngo/toan-nam-15-nam')
             ->assertStatus(301)

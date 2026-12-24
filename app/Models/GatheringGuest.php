@@ -10,6 +10,13 @@ class GatheringGuest extends Model
 {
     use HasFactory;
 
+    /** Bỏ các ký tự dễ nhầm khi đọc hoặc gõ lại: 0/o, 1/i/l. */
+    private const CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+
+    private const CODE_SUFFIX_LENGTH = 6;
+
+    private const CODE_SUFFIX_PATTERN = '/-(?=[a-z]*\d)[2-9a-hjkmnp-z]{6}$/';
+
     protected $guarded = [];
 
     protected $casts = [
@@ -28,19 +35,48 @@ class GatheringGuest extends Model
                 return;
             }
 
-            $base = Str::slug($guest->name ?: 'khach-moi');
-            $code = $base ?: 'khach-moi';
-            $suffix = 2;
+            // Tên để khách nhận ra link của mình; phần ngẫu nhiên để không ai đoán tên mà mở
+            // hay xác nhận thay được.
+            $base = Str::limit(Str::slug($guest->name ?: ''), 200, '') ?: 'khach-moi';
 
-            while (static::query()
+            do {
+                $code = $base.'-'.static::randomCodeSuffix();
+            } while (static::query()
                 ->where('gathering_id', $guest->gathering_id)
                 ->where('code', $code)
-                ->when($guest->exists, fn ($query) => $query->where('id', '!=', $guest->id))
-                ->exists()) {
-                $code = $base . '-' . $suffix++;
-            }
+                ->exists());
 
             $guest->code = $code;
         });
+    }
+
+    /**
+     * Luôn có ít nhất một chữ số, để không trùng với chữ thật trong tên (vd "khuyen") khi cần tách ra.
+     */
+    private static function randomCodeSuffix(): string
+    {
+        do {
+            $suffix = '';
+
+            for ($i = 0; $i < self::CODE_SUFFIX_LENGTH; $i++) {
+                $suffix .= self::CODE_ALPHABET[random_int(0, strlen(self::CODE_ALPHABET) - 1)];
+            }
+        } while (preg_match('/\d/', $suffix) !== 1);
+
+        return $suffix;
+    }
+
+    public function hasRandomCode(): bool
+    {
+        return preg_match(self::CODE_SUFFIX_PATTERN, (string) $this->code) === 1;
+    }
+
+    /**
+     * Phần ghi trong nội dung chuyển khoản: bỏ đuôi ngẫu nhiên vì VietQR chỉ nhận 25 ký tự
+     * và link riêng không nên nằm trong sao kê ngân hàng.
+     */
+    public function paymentCode(): string
+    {
+        return (string) preg_replace(self::CODE_SUFFIX_PATTERN, '', (string) $this->code);
     }
 }

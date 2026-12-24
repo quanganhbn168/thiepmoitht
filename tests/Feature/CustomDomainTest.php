@@ -106,7 +106,7 @@ class CustomDomainTest extends TestCase
     public function test_custom_domain_serves_personal_links_at_the_guest_code(): void
     {
         $gathering = $this->seedInvitation();
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
 
         $this->get($this->onDomain('/'.$guest->code))
             ->assertOk()
@@ -120,18 +120,21 @@ class CustomDomainTest extends TestCase
     {
         $gathering = $this->seedInvitation();
 
-        $this->post($this->onDomain('/xac-nhan'), [
+        $response = $this->post($this->onDomain('/xac-nhan'), [
             'name' => 'Trần Thị B',
             'organization' => 'Công ty B',
             'rsvp_status' => 'attending',
             'guest_count' => 2,
-        ])->assertRedirect('https://'.self::HOST.'/tran-thi-b');
+        ]);
 
+        // Link riêng có đuôi ngẫu nhiên nên lấy từ khách vừa tạo.
         $guest = $gathering->guests()->sole();
+        $this->assertStringStartsWith('tran-thi-b-', $guest->code);
+        $response->assertRedirect('https://'.self::HOST.'/'.$guest->code);
         $this->assertSame(['Trần Thị B', 'Công ty B', 'attending', 2], [$guest->name, $guest->organization, $guest->rsvp_status, (int) $guest->guest_count]);
 
-        $this->post($this->onDomain('/tran-thi-b/xac-nhan'), ['rsvp_status' => 'declined'])
-            ->assertRedirect('https://'.self::HOST.'/tran-thi-b');
+        $this->post($this->onDomain('/'.$guest->code.'/xac-nhan'), ['rsvp_status' => 'declined'])
+            ->assertRedirect('https://'.self::HOST.'/'.$guest->code);
         $this->assertSame('declined', $guest->refresh()->rsvp_status);
     }
 
@@ -149,7 +152,7 @@ class CustomDomainTest extends TestCase
 
         // Lỗi ở link riêng cũng quay về đúng link riêng dạng ngắn.
         $this->get($this->onDomain('/nguyen-van-a'))->assertNotFound();
-        $guest = Gathering::query()->sole()->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = Gathering::query()->sole()->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
         $this->get($this->onDomain('/'.$guest->code))->assertOk();
         $this->post($this->onDomain('/'.$guest->code.'/xac-nhan'), ['rsvp_status' => 'khong-hop-le'])
             ->assertSessionHasErrors('rsvp_status')
@@ -211,7 +214,7 @@ class CustomDomainTest extends TestCase
     public function test_public_links_switch_to_the_custom_domain_only_after_verification(): void
     {
         $gathering = $this->seedInvitation();
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
         $mainUrl = route('gathering.show', $gathering);
 
         $this->assertSame($mainUrl, $gathering->publicUrl());
@@ -316,7 +319,7 @@ class CustomDomainTest extends TestCase
             ->callTableAction('download_qr', $gathering)
             ->assertFileDownloaded('qr-toan-nam-15-nam.png', InvitationQr::png('https://'.self::HOST.'/'), 'image/png');
 
-        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A']);
+        $guest = $gathering->guests()->create(['name' => 'Nguyễn Văn A', 'code' => 'nguyen-van-a']);
         Livewire::test(GuestsRelationManager::class, ['ownerRecord' => $gathering->refresh(), 'pageClass' => EditGathering::class])
             ->callTableAction('download_guest_qr', $guest)
             ->assertFileDownloaded('qr-toan-nam-15-nam-nguyen-van-a.png', InvitationQr::png('https://'.self::HOST.'/nguyen-van-a'), 'image/png');

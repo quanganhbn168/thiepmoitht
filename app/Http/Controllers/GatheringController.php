@@ -145,7 +145,7 @@ class GatheringController extends Controller
         $paymentAmount = max(0, (int) data_get($content, 'payment.amount', 0));
         $paymentPrefix = trim((string) data_get($content, 'payment.transfer_prefix', 'HOINGO'));
         $paymentReference = $guest
-            ? trim($paymentPrefix . ' ' . $guest->code)
+            ? trim($paymentPrefix . ' ' . $guest->paymentCode())
             : $paymentPrefix;
         $paymentBankBin = trim((string) data_get($content, 'payment.bank_bin'));
         $paymentAccountNumber = trim((string) data_get($content, 'payment.account_number'));

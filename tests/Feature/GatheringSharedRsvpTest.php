@@ -45,6 +45,8 @@ class GatheringSharedRsvpTest extends TestCase
         ]);
 
         $guest = GatheringGuest::query()->sole();
+        // Link riêng có đuôi ngẫu nhiên để người khác không đoán được từ tên.
+        $this->assertMatchesRegularExpression('/^nguyen-van-a-[2-9a-hjkmnp-z]{6}$/', $guest->code);
 
         $response->assertRedirect(route('gathering.invitation.show', [
             'gathering' => $gathering,
@@ -54,7 +56,6 @@ class GatheringSharedRsvpTest extends TestCase
         $this->assertDatabaseHas('gathering_guests', [
             'gathering_id' => $gathering->id,
             'name' => 'Nguyễn Văn A',
-            'code' => 'nguyen-van-a',
             'rsvp_status' => 'attending',
             'guest_count' => 1,
             'phone' => '0912345678',
@@ -67,6 +68,7 @@ class GatheringSharedRsvpTest extends TestCase
         ]))
             ->assertOk()
             ->assertSee('500.000đ')
-            ->assertSee('HOINGO nguyen-van-a');
+            ->assertSee('HOINGO nguyen-van-a')
+            ->assertDontSee('HOINGO '.$guest->code);
     }
 }
